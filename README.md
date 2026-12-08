@@ -41,12 +41,28 @@ map's points (checkerboard corners, scratches, dust) are found again in every ph
 - On rendered photos, where the true positions are known, the median error is 0.08 to 0.13 px
   (`tests/test_table_map.py`).
 
+**2. Bundle adjustment** (`src/bundle.cpp`). Finds the lenses, camera poses, turntable motion and 3D points that
+together explain all found points best: 5 cameras, 72 turntable positions and a small image shift per photo.
+
+- Tested on a made-up rig where every answer is known, with the flaws of the real one: imperfect lenses, shaking
+  cameras, wrong matches. On new points at the part, the start values are 76-164 px off, depending on the camera;
+  after the solve it is 0.11 px or less in 95 % of the photos (`tests/test_bundle.cpp`).
+- The turntable alone is enough for four of the five cameras. The one looking straight down also needs some
+  points above it, for example texture on a part.
+- Solving 158,000 observations takes about 3 seconds on an Apple M4 Pro.
+
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
 ```bash
+brew install cmake ceres-solver googletest uv
+```
+```bash
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+```
+```bash
+cmake -S . -B build && cmake --build build -j && ./build/tests
 ```
 ```bash
 python3 tools/download.py atb1_bar-16mm/pose-a atb1_gear-large/pose-a
@@ -62,7 +78,7 @@ python3 tools/download.py atb1_bar-16mm/pose-a atb1_gear-large/pose-a
 
 - [x] Data
 - [x] Turntable map: build it from the photos and find its points in every photo
-- [ ] Bundle adjustment in C++, tested on synthetic data with exact ground truth
+- [x] Bundle adjustment in C++, tested on synthetic data with exact ground truth
 - [ ] Camera poses and scale of the real scans
 - [ ] Dense mesh
 - [ ] Mesh to CAD: alignment and deviation map

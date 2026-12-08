@@ -34,3 +34,34 @@ is why plain normalised correlation is enough even for camera 1, which looks alo
 - **Accuracy is tested on rendered photos** with known point positions. The first version was off by
   0.41 px (median) because it dropped the fraction of a pixel of the predicted position. The real photos
   alone would have passed that off as noise.
+
+## D3. Solve one rig, not 360 separate cameras
+
+The 360 photos come from 5 fixed cameras and 72 turntable positions. The bundle adjustment solves exactly
+that: 5 lenses, 5 camera poses and 72 turntable motions, together with the points. Each turntable position is
+then confirmed by five cameras, and each camera by 72 positions, instead of every photo standing alone.
+
+**The cameras are not perfectly still.** On the real photos, the largest error left by this model was a
+common shift of the whole image, different in every photo, of about 0.2 px. A shift per photo is therefore
+part of the model. It halved the remaining error of cameras 4 and 5, from about 0.3 to 0.15 px.
+
+**Solver.** Ceres with automatic derivatives. The points are eliminated first (Schur complement), so about
+1200 unknowns remain and a dense factorisation is fast enough. A first pass with a robust loss finds the
+outliers, a second pass without them gives the result.
+
+## D4. What a flat turntable cannot tell
+
+A flat target leaves some values weakly determined, and it depends on the camera's angle which ones.
+
+- **Cameras 1 to 4** look at the turntable at an angle. It is enough for them, even for points high above it.
+- **Camera 5** looks straight down. A longer focal length then looks the same as a larger distance, and a
+  slightly off-centre lens looks the same as a slight tilt. Neither matters on the turntable, but both do above
+  it: on the made-up rig in `tests/test_bundle.cpp`, camera 5 is off by 1.1 px at the part, the others by 0.1 px.
+
+**Decision.** Camera 5 takes its focal length from the other four, which are the same lens model at the same
+zoom stop. Its tilt comes from points above the turntable: the solver accepts free points, for example texture
+on a part. With them, camera 5 is as good as the others (0.08 px). A part without texture can use the lenses
+solved with a textured one.
+
+**Rejected.** Modelling the off-centre lens (tangential distortion). It fitted the turntable slightly better,
+but moved camera 1's image centre by 800 px, and it did not improve anything at the height of the part.

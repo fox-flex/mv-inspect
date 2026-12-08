@@ -1,0 +1,58 @@
+// mv-inspect: cameras, turntable and 3D points from photos of a part on a turntable.
+// Units: mm, radians, pixels (a whole number is the centre of a pixel, as in OpenCV).
+#pragma once
+#include <Eigen/Core>
+#include <array>
+#include <vector>
+
+namespace mvi {
+
+using Vec3 = Eigen::Vector3d;
+using Pose = std::array<double, 6>;   // rotation vector, then translation: x -> R x + t
+using Lens = std::array<double, 5>;   // f, cx, cy, radial distortion k1, k2
+using Shake = std::array<double, 2>;  // pixels
+
+// Five fixed cameras look at a turntable that is turned step by step. The world is the turntable's surface at
+// step 0, with z up. A point on the turntable goes through step[s], then camera[c], then lens[c] to its pixel.
+// The cameras are not perfectly still: from photo to photo the whole image shifts by a fraction of a pixel.
+struct Rig {
+  std::vector<Lens> lens;
+  std::vector<Pose> camera;               // from lowest to highest, the last one looks straight down
+  std::vector<Pose> step;                 // step[0] stays the identity
+  std::vector<std::vector<Shake>> shake;  // [camera][step]
+};
+
+struct Observation {  // where a point is seen in a photo
+  int camera, step, point;
+  Eigen::Vector2d pixel;
+};
+
+Eigen::Vector2d project(const Rig& rig, int camera, int step, const Vec3& point);
+
+// How far the start values may be off (standard deviations). They matter only where the photos say little.
+struct Priors {
+  double f = 0.02;       // relative: MOADv2's own focal lengths for these lenses differ by 1.7 %
+  double same_f = 5;     // px, focal length of the last camera against the mean of the others
+  double centre = 100;   // px, for cx and cy
+  double k1 = 0.1, k2 = 1;
+  double shake = 0.3;    // px
+  double flat = 0.5;     // mm, height of points on the turntable's surface
+  double loose = 10;     // mm, for all else: only stops the whole scene from drifting; the scale is set later
+};
+
+struct BundleResult {
+  double rms = 0;     // px per axis, over the observations that were kept
+  int outliers = 0;   // observations left out in the end
+  bool converged = false;
+};
+
+// Bundle adjustment: finds the lenses, camera poses, turntable motion and point positions that together explain
+// all observations best. Rig and points hold the start values and receive the result. The first n_table points lie
+// on the turntable; the others may be anywhere, for example on the part.
+BundleResult bundle_adjust(Rig& rig, std::vector<Vec3>& points, size_t n_table, const std::vector<Observation>& obs,
+                           double noise_px, const Priors& priors = {});
+
+// The 3D point that best explains its observations in two or more photos, with the rig held fixed.
+Vec3 triangulate(const Rig& rig, const std::vector<Observation>& views);
+
+}  // namespace mvi
