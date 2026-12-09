@@ -94,6 +94,7 @@ BundleResult bundle_adjust(Rig& rig, std::vector<Vec3>& points, size_t n_table, 
     problem.AddResidualBlock(
         new ceres::AutoDiffCostFunction<SameFocalLength, 1, 5, 5, 5, 5, 5>(new SameFocalLength{p.same_f}), nullptr,
         rig.lens[0].data(), rig.lens[1].data(), rig.lens[2].data(), rig.lens[3].data(), rig.lens[4].data());
+    if (p.last_lens_known) problem.SetParameterBlockConstant(rig.lens.back().data());
     for (size_t i = 0; i < points.size(); ++i) {
       const Vec3& x = start_points[i];
       problem.AddResidualBlock(

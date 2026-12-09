@@ -8,8 +8,12 @@ above, then grows and sharpens in rounds:
     find map patches in each photo -> fit the photo's homography -> average all photos into a new map
 
 Only the turntable is used (checkerboard ring, scratches, dust), never the part, so a part without any
-texture works just as well. Output in data/out/<scan>: table.png (the map), points.txt (id x y, in mm on
-the turntable) and obs.txt (camera step id u v: where each point is in each photo, in pixels).
+texture works just as well. Output in data/out/<scan>:
+
+    table.png    the map
+    points.txt   id x y corner: position on the turntable in mm, and 1 for the checkerboard's corners
+    obs.txt      camera step id u v: where each point is in each photo, in pixels
+    start.json   the shipped poses in this project's format, as the start for the bundle adjustment
 """
 import json
 import sys
@@ -25,6 +29,7 @@ MM_PER_UNIT = 91.5            # rough scale of the shipped poses; the real scale
 PX, RADIUS = 0.15, 306        # map: mm per pixel, turntable radius in mm
 N = int(2 * RADIUS / PX)
 PART = 45                     # mm around the centre where no points are taken: the part stands there
+RING = 230                    # mm from the centre to the checkerboard ring
 MAP_TO_MM = np.array([[PX, 0, -RADIUS], [0, -PX, RADIUS], [0, 0, 1]])  # map pixel -> x, y on the turntable
 WEIGHT = {1: 0.03, 2: 0.27, 3: 0.61, 4: 0.89, 5: 1.0}  # sin^2 of the camera's height angle: flat views are blurry
 PATCH = 60                    # half size of a matched patch, in photo pixels
@@ -43,6 +48,22 @@ def shipped_rig(scan):
         T[:3, 3] *= MM_PER_UNIT
         homs[frame["camera_id"], frame["position_deg"] // 5] = K @ T[:3, [0, 1, 3]] @ MAP_TO_MM
     return K, lens, homs
+
+
+def start_rig(scan):
+    """The shipped poses as five cameras and 72 turntable motions (src/mv_inspect.hpp explains the format)."""
+    rig = json.loads((DATA / f"moad/{scan}/transforms.json").read_text())
+    T = {}  # table -> camera
+    for f in rig["frames"]:
+        T[f["camera_id"], f["position_deg"] // 5] = np.linalg.inv(np.array(f["transform_matrix"]) @ np.diag([1, -1, -1, 1]))
+
+    def pose(M):
+        return [*cv2.Rodrigues(M[:3, :3])[0][:, 0], *(M[:3, 3] * MM_PER_UNIT)]
+
+    # Half a pixel: MOADv2 counts pixels from their corner, OpenCV and this project from their centre.
+    lens = [rig["fl_x"], rig["cx"] - 0.5, rig["cy"] - 0.5, rig["k1"], 0]
+    return {"lens": [lens] * 5, "camera": [pose(T[c, 0]) for c in range(1, 6)],
+            "step": [pose(np.linalg.inv(T[1, 0]) @ T[1, s]) for s in range(72)], "shake": [[[0, 0]] * 72] * 5}
 
 
 def project(K, lens, hom, pts):
@@ -71,6 +92,19 @@ def add_up(scan, K, lens, homs, old):
         total += w * top
         weight += w
     return total, weight
+
+
+def checker_corners(table):
+    """The checkerboard's corners in map pixels: saddle points, where dark and light squares meet crosswise."""
+    g = cv2.GaussianBlur(table.astype(np.float32), (0, 0), 6)
+    xx, yy, xy = (cv2.Sobel(g, cv2.CV_32F, dx, dy, ksize=3) for dx, dy in ((2, 0), (0, 2), (1, 1)))
+    saddle = xy * xy - xx * yy
+    y, x = np.nonzero((saddle == cv2.dilate(saddle, np.ones((61, 61)))) & (saddle > 0.05 * saddle.max()))
+    r = np.hypot(x - N / 2, y - N / 2) * PX
+    on_ring = (r > RING) & (r < RADIUS - 11)
+    pts = np.stack([x, y], 1)[on_ring].astype(np.float32)
+    stop = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 50, 0.001)
+    return cv2.cornerSubPix(table, pts, (12, 12), (-1, -1), stop).astype(np.float64)
 
 
 def find_points(table, cell):
@@ -164,11 +198,12 @@ def build_map(scan, K, lens, homs, old=None):
 
 
 def table_map(scan):
-    """Returns the map, its points (map pixels), and per photo: homography, point ids, pixels."""
+    """Returns the map, its points (map pixels), how many of these are checkerboard corners (they come first), and
+    per photo: homography, point ids, pixels."""
     K, lens, shipped = shipped_rig(scan)
 
-    def find(table, cell, search, start):
-        pts = find_points(table, cell)
+    def find(table, cell, search, start, corners=np.zeros((0, 2))):
+        pts = np.concatenate([corners, find_points(table, cell)])
         found = {p: f for part in parallel(match, scan, K, lens, start, table, pts, search) for p, f in part.items()}
         print(f"{len(pts)} map points, found in {len(found)} of {len(start)} photos", flush=True)
         return pts, found
@@ -188,18 +223,21 @@ def table_map(scan):
     _, low = find(table, 12, 20, {(1, s): turn @ found[2, s][0] for s in range(72)})
     # 3. All photos make the final map, and more points are found with a small search.
     table = build_map(scan, K, lens, homs(found | low), table)
-    pts, found = find(table, 12, 16, homs(found | low))
-    return table, pts, found
+    corners = checker_corners(table)
+    pts, found = find(table, 12, 16, homs(found | low), corners)
+    return table, pts, len(corners), found
 
 
 if __name__ == "__main__":
     scan = sys.argv[1]
-    table, pts, found = table_map(scan)
+    table, pts, n_corners, found = table_map(scan)
     out = DATA / "out" / scan
     out.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(out / "table.png"), table)
     xy = np.c_[pts, np.ones(len(pts))] @ MAP_TO_MM[:2].T
-    np.savetxt(out / "points.txt", np.c_[np.arange(len(pts)), xy], fmt="%d %.4f %.4f")
+    ids = np.arange(len(pts))
+    np.savetxt(out / "points.txt", np.c_[ids, xy, ids < n_corners], fmt="%d %.4f %.4f %d")
+    (out / "start.json").write_text(json.dumps(start_rig(scan)))
     rows = [np.c_[np.full((len(ids), 2), photo), ids, pix] for photo, (_, ids, pix) in sorted(found.items())]
     np.savetxt(out / "obs.txt", np.concatenate(rows), fmt="%d %d %d %.3f %.3f")
     for c in range(1, 6):

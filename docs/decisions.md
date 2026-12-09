@@ -60,8 +60,28 @@ A flat target leaves some values weakly determined, and it depends on the camera
 
 **Decision.** Camera 5 takes its focal length from the other four, which are the same lens model at the same
 zoom stop. Its tilt comes from points above the turntable: the solver accepts free points, for example texture
-on a part. With them, camera 5 is as good as the others (0.08 px). A part without texture can use the lenses
-solved with a textured one.
+on a part. With them, camera 5 is as good as the others (0.08 px). A part without texture takes camera 5's lens
+from the scan of a textured one.
+
+**On the real scans.** The steel bar has thousands of such points. A fifth of them are kept out of the solve and
+located twice, from one camera alone and from the next one alone: the heights agree to 0.2 % or better for all
+cameras, 0.1 mm at the top of the bar. The gear has no texture. With and without the bar's lens, camera 5 sees
+the gear's top 1.2 px (0.08 mm) apart, while the other cameras move by less than 0.1 px.
 
 **Rejected.** Modelling the off-centre lens (tangential distortion). It fitted the turntable slightly better,
 but moved camera 1's image centre by 800 px, and it did not improve anything at the height of the part.
+
+## D5. Scale from the checkerboard, checked on the steel bar
+
+Photos alone have no scale, so one length must be known. The checkerboard on the turntable is in every scan, and
+its corners fit a regular grid to 0.10 mm (standard deviation per axis).
+
+- **The size of its squares is an assumption.** MOADv2 does not document the print. One inch (25.4 mm) is the
+  obvious size for a 24-inch turntable, and the steel bar confirms it: with this scale the bar measures
+  16.01 x 9.99 mm, and its CAD model says 16 x 10 mm.
+- **The print is not perfect.** It is 0.1 % too long in one direction and as much too short in the other, the
+  same in both scans. The grid fit allows for that and takes the mean. So the scale is good to about 0.1 %, which
+  is 0.06 mm on the largest dimension here, the 62 mm gear.
+
+**Rejected.** Taking the scale from the bar. It would only exist in one scan, and there would be nothing left to
+check it with.

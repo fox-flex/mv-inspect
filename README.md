@@ -51,24 +51,47 @@ together explain all found points best: 5 cameras, 72 turntable positions and a 
   points above it, for example texture on a part.
 - Solving 158,000 observations takes about 3 seconds on an Apple M4 Pro.
 
+**3. Real scans** (`apps/calibrate.cpp`). Solves both scans and sets the scale, taking the squares of the
+turntable's checkerboard as 1 inch. `tools/part_points.py` follows the texture on the steel bar through the photos,
+which completes the calibration of the top camera and gives independent checks.
+
+| | steel bar | gear |
+|---|---|---|
+| typical error with the shipped poses, cameras 1 to 5 | 41, 43, 57, 53, 68 px | 42, 42, 58, 51, 70 px |
+| typical error after the solve | 0.61, 0.25, 0.23, 0.15, 0.21 px | 0.59, 0.24, 0.23, 0.14, 0.21 px |
+| scale check: cross-section of the bar (CAD: 16 x 10 mm) | **16.01 x 9.99 mm** | |
+| camera check: height of the same point from two cameras alone | within 0.21 % | no texture |
+
+The bar's height comes out as 49.81 mm, against 50 mm in the CAD model. It was probably cut to length by hand, so
+it is not used to check the scale.
+
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
 ```bash
-brew install cmake ceres-solver googletest uv
+brew install cmake ceres-solver nlohmann-json googletest uv
 ```
 ```bash
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
 ```
 ```bash
-cmake -S . -B build && cmake --build build -j && ./build/tests
+cmake -S . -B build && cmake --build build -j && build/tests
 ```
 ```bash
 python3 tools/download.py atb1_bar-16mm/pose-a atb1_gear-large/pose-a
 ```
 ```bash
-.venv/bin/python tools/table_map.py atb1_bar-16mm/pose-a
+.venv/bin/python tools/table_map.py atb1_bar-16mm/pose-a && .venv/bin/python tools/table_map.py atb1_gear-large/pose-a
+```
+```bash
+build/calibrate data/out/atb1_bar-16mm/pose-a
+```
+```bash
+.venv/bin/python tools/part_points.py atb1_bar-16mm/pose-a 14 54 && build/calibrate data/out/atb1_bar-16mm/pose-a
+```
+```bash
+build/calibrate data/out/atb1_gear-large/pose-a data/out/atb1_bar-16mm/pose-a/rig.json
 ```
 ```bash
 .venv/bin/python -m pytest -s tests
@@ -79,7 +102,7 @@ python3 tools/download.py atb1_bar-16mm/pose-a atb1_gear-large/pose-a
 - [x] Data
 - [x] Turntable map: build it from the photos and find its points in every photo
 - [x] Bundle adjustment in C++, tested on synthetic data with exact ground truth
-- [ ] Camera poses and scale of the real scans
+- [x] Camera poses and scale of the real scans
 - [ ] Dense mesh
 - [ ] Mesh to CAD: alignment and deviation map
 - [ ] Dimensions with uncertainty

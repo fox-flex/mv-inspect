@@ -167,6 +167,17 @@ TEST(Triangulate, PerfectPixelsGiveThePerfectPoint) {
   }
 }
 
+TEST(Rig, SurvivesSavingAndLoading) {
+  Rng rng(1);
+  const Rig rig = built_rig(rng);
+  const std::string path = testing::TempDir() + "rig.json";
+  save_rig(path, rig);
+  const Rig same = load_rig(path);
+  const Vec3 p(12, -7, 30);
+  for (int c = 0; c < 5; ++c)
+    for (int s = 0; s < 72; ++s) EXPECT_LT((project(same, c, s, p) - project(rig, c, s, p)).norm(), 1e-6);
+}
+
 // One pixel is about 0.06 mm on the part.
 TEST(Bundle, TurntableAloneIsEnoughForAllButTheTopCamera) {
   const auto error = solve(0);
