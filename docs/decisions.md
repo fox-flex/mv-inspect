@@ -85,3 +85,25 @@ its corners fit a regular grid to 0.10 mm (standard deviation per axis).
 
 **Rejected.** Taking the scale from the bar. It would only exist in one scan, and there would be nothing left to
 check it with.
+
+## D6. Own dense stereo instead of a library
+
+COLMAP's dense stage needs an NVIDIA GPU, and OpenMVS is AGPL. With the poses solved and the part inside a small
+known volume, the core of PatchMatch stereo is short enough to write and to understand completely:
+
+1. Every pixel holds a small plane (depth and direction), at first a random one.
+2. The plane is scored by comparing a 13 x 13 pixel patch with the same piece of surface in eight other photos
+   (normalised correlation, average of the best three, because some photos are blocked or show glare).
+3. Pixels try their neighbours' planes and small random changes, and keep what scores better. Good planes spread
+   within a few passes.
+
+**What is accepted.** Most of the quality comes from throwing results away:
+
+- A depth needs three other photos whose own depth agrees within 0.2 mm.
+- A point is dropped if other photos look through it and see something behind. Stereo makes such points at edges,
+  where a patch covers both the part and its background. Asking only the neighbouring photos did not help, because
+  they make the same mistake; asking all 120 did. Only confirmed depths may vote: with the raw ones, correct surface
+  was dropped as well.
+
+**Limit.** No texture, no depth. On the gear only the teeth, rims and bore are found. The mesh stays open there: an
+invented surface would look better and measure worse.

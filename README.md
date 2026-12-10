@@ -65,12 +65,24 @@ which completes the calibration of the top camera and gives independent checks.
 The bar's height comes out as 49.81 mm, against 50 mm in the CAD model. It was probably cut to length by hand, so
 it is not used to check the scale.
 
+**4. Dense mesh** (`src/stereo.cpp`, `apps/dense.cpp`, `tools/mesh.py`). PatchMatch stereo, written for this project:
+every pixel of 120 photos gets a depth and a surface direction by comparing it with eight photos from other
+directions. Depths that at least three other photos confirm are joined into a cloud, and Poisson reconstruction
+turns the cloud into a mesh.
+
+- On made-up photos with known depths, 99 % of a block's pixels get a depth, with a median error of 0.014 mm. The
+  joined cloud is within 0.003 mm (median) and 0.08 mm (95 %) of the true surface (`tests/test_stereo.cpp`).
+- **Steel bar:** complete except for the underside, including the small chamfers around its top edge.
+- **Gear:** teeth, rims and bore only. Its smooth white faces have no texture to match, and they are left open
+  instead of being filled with a guess.
+- One to two minutes per scan on an Apple M4 Pro, without a GPU.
+
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
 ```bash
-brew install cmake ceres-solver nlohmann-json googletest uv
+brew install cmake ceres-solver nlohmann-json opencv googletest uv
 ```
 ```bash
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
@@ -94,6 +106,12 @@ build/calibrate data/out/atb1_bar-16mm/pose-a
 build/calibrate data/out/atb1_gear-large/pose-a data/out/atb1_bar-16mm/pose-a/rig.json
 ```
 ```bash
+build/dense data/out/atb1_bar-16mm/pose-a data/moad/atb1_bar-16mm/pose-a/DSLR 14 54 && .venv/bin/python tools/mesh.py atb1_bar-16mm/pose-a
+```
+```bash
+build/dense data/out/atb1_gear-large/pose-a data/moad/atb1_gear-large/pose-a/DSLR 34 24 && .venv/bin/python tools/mesh.py atb1_gear-large/pose-a
+```
+```bash
 .venv/bin/python -m pytest -s tests
 ```
 
@@ -103,7 +121,7 @@ build/calibrate data/out/atb1_gear-large/pose-a data/out/atb1_bar-16mm/pose-a/ri
 - [x] Turntable map: build it from the photos and find its points in every photo
 - [x] Bundle adjustment in C++, tested on synthetic data with exact ground truth
 - [x] Camera poses and scale of the real scans
-- [ ] Dense mesh
+- [x] Dense mesh
 - [ ] Mesh to CAD: alignment and deviation map
 - [ ] Dimensions with uncertainty
 - [ ] Repeatability: a second scan, and separate subsets of the photos
