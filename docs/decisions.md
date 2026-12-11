@@ -107,3 +107,18 @@ known volume, the core of PatchMatch stereo is short enough to write and to unde
 
 **Limit.** No texture, no depth. On the gear only the teeth, rims and bore are found. The mesh stays open there: an
 invented surface would look better and measure worse.
+
+## D7. OpenMVS as an alternative and a check
+
+`tools/openmvs.py` gives OpenMVS the same photos, camera poses and resolution as `build/dense`. The two share no
+stereo code, so where they agree, the result does not depend on a mistake in ours.
+
+- **What it needs to work here.** All solved points lie on the turntable. OpenMVS takes them for the whole scene
+  and, by default, cuts away everything more than a millimetre above it, which is the part. Its region of interest
+  has to be switched off. All other settings are the defaults.
+- **The hand-over is tested** (`tests/test_openmvs.py`): a dot drawn into a made-up photo is found where the exported
+  camera says it is, to 0.05 px. OpenMVS reads COLMAP files, which count pixels from their corner, while this project
+  counts from their centre.
+- **Which one is used.** The next steps use our mesh. It keeps the edges, is faster, needs no extra program, and does
+  not close gaps with a guess. OpenMVS remains as a second opinion.
+- **Licence.** OpenMVS is AGPL. It is started as a separate program, and nothing of it is part of this repository.

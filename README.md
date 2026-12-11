@@ -77,6 +77,19 @@ turns the cloud into a mesh.
   instead of being filled with a guess.
 - One to two minutes per scan on an Apple M4 Pro, without a GPU.
 
+**4b. The same with OpenMVS** (`tools/openmvs.py`). Hands the same 120 photos and camera poses to
+[OpenMVS](https://github.com/cdcseacave/openMVS), an established open-source program, as an alternative and as an
+independent check of the code above.
+
+| | own code | OpenMVS 2.4 |
+|---|---|---|
+| steel bar | 1 min, 2,695 mm² of surface | 5 min, 2,577 mm² |
+| gear | 2 min, 3,354 mm², smooth faces left open | 4 min, 5,930 mm², smooth faces closed |
+
+On the bar both find the same shape. OpenMVS gives a smoother mesh, the own code keeps the edges sharper. On the
+gear OpenMVS closes the faces without texture, but that surface is a guess and not a measurement. How far each mesh
+is from the CAD model is measured in the next step.
+
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
 ## Run it
@@ -115,13 +128,19 @@ build/dense data/out/atb1_gear-large/pose-a data/moad/atb1_gear-large/pose-a/DSL
 .venv/bin/python -m pytest -s tests
 ```
 
+Optional, after unpacking an [OpenMVS release](https://github.com/cdcseacave/openMVS/releases) to `../openmvs`:
+
+```bash
+.venv/bin/python tools/openmvs.py atb1_bar-16mm/pose-a 14 54 ../openmvs
+```
+
 ## Status
 
 - [x] Data
 - [x] Turntable map: build it from the photos and find its points in every photo
 - [x] Bundle adjustment in C++, tested on synthetic data with exact ground truth
 - [x] Camera poses and scale of the real scans
-- [x] Dense mesh
+- [x] Dense mesh, with own code and with OpenMVS
 - [ ] Mesh to CAD: alignment and deviation map
 - [ ] Dimensions with uncertainty
 - [ ] Repeatability: a second scan, and separate subsets of the photos
