@@ -43,7 +43,8 @@ if __name__ == "__main__":
         files = list_files(f"{scan}/DSLR/")
         if not files:
             sys.exit(f"{scan}: no such scan in MOADv2")
-        files += list_files(f"{scan}/transforms.json") + list_files(f"{obj}/cad/") + list_files(f"{obj}/fused/obj/")
+        for more in (f"{scan}/transforms.json", f"{obj}/cad/", f"{obj}/fused/{obj.split('_', 1)[1]}_mesh.ply", f"{obj}/fused/obj/"):
+            files += list_files(more)
         print(f"{scan}: {len(files)} files, {sum(size for _, size in files) / 1e9:.2f} GB", flush=True)
         with ThreadPoolExecutor(8) as pool:
             list(pool.map(fetch, files))

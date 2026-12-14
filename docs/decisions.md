@@ -122,3 +122,16 @@ stereo code, so where they agree, the result does not depend on a mistake in our
 - **Which one is used.** The next steps use our mesh. It keeps the edges, is faster, needs no extra program, and does
   not close gaps with a guess. OpenMVS remains as a second opinion.
 - **Licence.** OpenMVS is AGPL. It is started as a separate program, and nothing of it is part of this repository.
+
+## D8. Lining up mesh and CAD model
+
+- **Finding the start by trying.** The part stands on the turntable, so there are only six sides it can stand on, times
+  the turn around the vertical axis. All 216 combinations of side and 10 degree steps are tried with a short ICP, and
+  the best is refined. That takes about three seconds and needs no features. Feature-based global registration was the
+  weak spot of surface-align on small, symmetric parts, which is what we have here.
+- **ICP from surface-align.** Robust point-to-plane ICP with Tukey weights. It is tuned for metres and 0.3 mm of sensor
+  noise. Our noise is ten times lower, so everything is passed to it ten times larger.
+- **Symmetry.** The bar looks the same after half a turn, the gear after 6 degrees. Any of these positions is right.
+- **Two numbers, not one.** Accuracy (mesh to CAD) alone would reward leaving out everything difficult, completeness
+  (CAD to mesh) alone would reward guessing. The gear shows why both are needed: OpenMVS closes its faces, yet covers
+  hardly more of the CAD surface correctly than the open mesh does.

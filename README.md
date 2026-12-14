@@ -87,15 +87,31 @@ independent check of the code above.
 | gear | 2 min, 3,354 mm², smooth faces left open | 4 min, 5,930 mm², smooth faces closed |
 
 On the bar both find the same shape. OpenMVS gives a smoother mesh, the own code keeps the edges sharper. On the
-gear OpenMVS closes the faces without texture, but that surface is a guess and not a measurement. How far each mesh
-is from the CAD model is measured in the next step.
+gear OpenMVS closes the faces without texture, but that surface is a guess and not a measurement.
+
+**5. Mesh against CAD** (`src/align.cpp`, `tools/deviation.py`). Lines each mesh up with the CAD model, using the ICP of
+[surface-align](https://github.com/fox-flex/surface-align), and compares them in both directions: how far is the mesh from
+the CAD surface, and how much of the CAD surface does it cover?
+
+![Deviation from the CAD model](docs/deviation.png)
+
+| distance to the CAD surface: median / 90 % (share covered within 0.2 mm) | steel bar | gear |
+|---|---|---|
+| own code | **0.022 / 0.115 mm (94 %)** | 0.215 / 0.640 mm (20 %) |
+| OpenMVS | 0.051 / 0.186 mm (88 %) | 0.382 / 1.317 mm (23 %) |
+| detailed mesh of MOADv2, made for simulation | 0.443 / 1.347 mm (28 %) | 0.432 / 2.704 mm (19 %) |
+
+- **The bar itself differs from its CAD model.** Its top face slopes by about 1.1° (0.3 mm over the 16 mm side), and two
+  of its long edges are bevelled. Our code and OpenMVS both find this, independently of each other.
+- **The gear shows the limit of dense stereo.** Its faces have no texture, and its teeth are as wide as the 1.6 mm
+  patches that are compared: the gaps between them fit the CAD model, but the tips come out over a millimetre too low.
 
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
 ## Run it
 
 ```bash
-brew install cmake ceres-solver nlohmann-json opencv googletest uv
+brew install cmake ceres-solver nlohmann-json opencv nanoflann tbb googletest uv
 ```
 ```bash
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
@@ -125,6 +141,9 @@ build/dense data/out/atb1_bar-16mm/pose-a data/moad/atb1_bar-16mm/pose-a/DSLR 14
 build/dense data/out/atb1_gear-large/pose-a data/moad/atb1_gear-large/pose-a/DSLR 34 24 && .venv/bin/python tools/mesh.py atb1_gear-large/pose-a
 ```
 ```bash
+.venv/bin/python tools/deviation.py atb1_bar-16mm/pose-a && .venv/bin/python tools/deviation.py atb1_gear-large/pose-a
+```
+```bash
 .venv/bin/python -m pytest -s tests
 ```
 
@@ -141,7 +160,7 @@ Optional, after unpacking an [OpenMVS release](https://github.com/cdcseacave/ope
 - [x] Bundle adjustment in C++, tested on synthetic data with exact ground truth
 - [x] Camera poses and scale of the real scans
 - [x] Dense mesh, with own code and with OpenMVS
-- [ ] Mesh to CAD: alignment and deviation map
+- [x] Mesh to CAD: alignment and deviation map
 - [ ] Dimensions with uncertainty
 - [ ] Repeatability: a second scan, and separate subsets of the photos
 - [ ] Difficult parts: shiny metal, no texture
