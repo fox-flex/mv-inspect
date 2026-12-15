@@ -57,7 +57,7 @@ struct BundleResult {
 // all observations best. Rig and points hold the start values and receive the result. The first n_table points lie
 // on the turntable; the others may be anywhere, for example on the part.
 BundleResult bundle_adjust(Rig& rig, std::vector<Vec3>& points, size_t n_table, const std::vector<Observation>& obs,
-                           double noise_px, const Priors& priors = {});
+                           double noise_px, const Priors& priors = {}, int threads = 8);
 
 // The 3D point that best explains its observations in two or more photos, with the rig held fixed.
 Vec3 triangulate(const Rig& rig, const std::vector<Observation>& views);

@@ -59,7 +59,7 @@ which completes the calibration of the top camera and gives independent checks.
 |---|---|---|
 | typical error with the shipped poses, cameras 1 to 5 | 41, 43, 57, 53, 68 px | 42, 42, 58, 51, 70 px |
 | typical error after the solve | 0.61, 0.25, 0.23, 0.15, 0.21 px | 0.59, 0.24, 0.23, 0.14, 0.21 px |
-| scale check: cross-section of the bar (CAD: 16 x 10 mm) | **16.01 x 9.99 mm** | |
+| scale check: cross-section of the bar (CAD: 16 x 10 mm) | **16.01 x 10.00 mm** | |
 | camera check: height of the same point from two cameras alone | within 0.21 % | no texture |
 
 The bar's height comes out as 49.81 mm, against 50 mm in the CAD model. It was probably cut to length by hand, so
@@ -106,6 +106,20 @@ the CAD surface, and how much of the CAD surface does it cover?
 - **The gear shows the limit of dense stereo.** Its faces have no texture, and its teeth are as wide as the 1.6 mm
   patches that are compared: the gaps between them fit the CAD model, but the tips come out over a millimetre too low.
 
+**6. Dimensions with uncertainty** (`src/features.cpp`, `apps/measure.cpp`). The CAD model says which faces there are.
+Each one is fitted to the measured points that belong to it, and distances and diameters follow from the fits.
+
+| steel bar | CAD | measured (± two standard deviations) | difference |
+|---|---|---|---|
+| width | 16 mm | **16.019 ± 0.033 mm** | +0.019 mm |
+| thickness | 10 mm | **9.983 ± 0.021 mm** | -0.017 mm |
+| height, from the turntable to the middle of the top | 50 mm | **49.822 ± 0.101 mm** | -0.178 mm, more than the uncertainty |
+
+- The uncertainty has three sources: the surface points, the solved cameras and the scale. The scale dominates, with
+  0.1 % of the length.
+- On a made-up part with known sizes, 94 % of 200 errors are within the stated uncertainty (`tests/test_features.cpp`).
+- The gear gets no numbers here. Less than half of each of its faces was measured, and the program refuses to guess.
+
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
 ## Run it
@@ -144,6 +158,9 @@ build/dense data/out/atb1_gear-large/pose-a data/moad/atb1_gear-large/pose-a/DSL
 .venv/bin/python tools/deviation.py atb1_bar-16mm/pose-a && .venv/bin/python tools/deviation.py atb1_gear-large/pose-a
 ```
 ```bash
+build/measure data/out/atb1_bar-16mm/pose-a data/moad/atb1_bar-16mm/cad/bar-16mm_cad.stl
+```
+```bash
 .venv/bin/python -m pytest -s tests
 ```
 
@@ -161,7 +178,7 @@ Optional, after unpacking an [OpenMVS release](https://github.com/cdcseacave/ope
 - [x] Camera poses and scale of the real scans
 - [x] Dense mesh, with own code and with OpenMVS
 - [x] Mesh to CAD: alignment and deviation map
-- [ ] Dimensions with uncertainty
+- [x] Dimensions with uncertainty
 - [ ] Repeatability: a second scan, and separate subsets of the photos
 - [ ] Difficult parts: shiny metal, no texture
 - [ ] CAD to image: registration from edges

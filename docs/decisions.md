@@ -78,7 +78,7 @@ its corners fit a regular grid to 0.10 mm (standard deviation per axis).
 
 - **The size of its squares is an assumption.** MOADv2 does not document the print. One inch (25.4 mm) is the
   obvious size for a 24-inch turntable, and the steel bar confirms it: with this scale the bar measures
-  16.01 x 9.99 mm, and its CAD model says 16 x 10 mm.
+  16.01 x 10.00 mm, and its CAD model says 16 x 10 mm.
 - **The print is not perfect.** It is 0.1 % too long in one direction and as much too short in the other, the
   same in both scans. The grid fit allows for that and takes the mean. So the scale is good to about 0.1 %, which
   is 0.06 mm on the largest dimension here, the 62 mm gear.
@@ -135,3 +135,25 @@ stereo code, so where they agree, the result does not depend on a mistake in our
 - **Two numbers, not one.** Accuracy (mesh to CAD) alone would reward leaving out everything difficult, completeness
   (CAD to mesh) alone would reward guessing. The gear shows why both are needed: OpenMVS closes its faces, yet covers
   hardly more of the CAD surface correctly than the open mesh does.
+
+## D9. Dimensions and their uncertainty
+
+**Guided by the CAD model.** Its planes and cylinders are found first. A measured point counts for a face if it is
+within 0.5 mm of it, looks the same way, and is at least 0.8 mm away from any other face, because stereo rounds off
+edges. Points far from the bulk are left out: reflections look like points behind the surface and would pull it inwards.
+
+**When to refuse.** A face needs measured points on at least half of its area. Without this rule the gear's hub came out
+as 34.55 +- 0.09 mm instead of 34.98 mm: a confident wrong number, from a few points along its rim.
+
+**Three sources of uncertainty**, added as squares:
+
+- **Surface.** Thousands of points do not make a face exact to a micrometre, because neighbours share their error. So
+  the face is divided into 5 mm cells, and the spread of the cells' means counts. With 5 mm cells, 94 % of the errors on
+  a made-up part are within two standard deviations. With 2 mm it is 87 %, so that would be too optimistic. On the real
+  bar the estimate stops growing at 4 to 6 mm as well.
+- **Cameras.** Everything is solved six more times, each time without a sixth of the points. How much a dimension moves
+  between these solutions is its uncertainty (jackknife): 0.003 mm or less.
+- **Scale.** 0.1 %, from the stretched print of the checkerboard (D5). This is the largest part for the bar.
+
+**Not included** are errors that stereo makes in the same way everywhere on a surface, for example on translucent
+plastic. They cannot be seen in the data itself, only against another method.

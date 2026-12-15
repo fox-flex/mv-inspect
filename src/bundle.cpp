@@ -71,7 +71,7 @@ Eigen::Vector2d project(const Rig& rig, int camera, int step, const Vec3& point)
 }
 
 BundleResult bundle_adjust(Rig& rig, std::vector<Vec3>& points, size_t n_table, const std::vector<Observation>& all,
-                           double noise_px, const Priors& p) {
+                           double noise_px, const Priors& p, int threads) {
   const Rig start = rig;
   const std::vector<Vec3> start_points = points;
   std::vector<Observation> obs = all;
@@ -106,8 +106,8 @@ BundleResult bundle_adjust(Rig& rig, std::vector<Vec3>& points, size_t n_table, 
     ceres::Solver::Options options;
     options.linear_solver_type = ceres::DENSE_SCHUR;  // points are eliminated first, about 1200 unknowns remain
     options.max_num_iterations = 100;
-    options.function_tolerance = 1e-9;
-    options.num_threads = 8;
+    options.function_tolerance = 1e-7;
+    options.num_threads = threads;
     ceres::Solver::Summary summary;
     ceres::Solve(options, &problem, &summary);
     result.converged = summary.termination_type == ceres::CONVERGENCE;

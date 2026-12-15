@@ -5,11 +5,14 @@
 // The folder holds start.json, points.txt and obs.txt from tools/table_map.py. If tools/part_points.py has added
 // part_obs.txt, the part's texture helps to solve the lenses, and every fifth of its points is kept out of the solve
 // to check the result. A part without texture takes the lens of the top camera from another scan: the turntable alone
-// does not determine it (docs/decisions.md, D4). Writes rig.json, points3d.txt (turntable) and part3d.txt (part).
+// does not determine it (docs/decisions.md, D4). Writes rig.json, points3d.txt (turntable) and part3d.txt (part), and
+// rig_1.json to rig_6.json: the same solve, each time without a sixth of the points. How much they differ tells how
+// certain the rig is.
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <thread>
 
 #include "mv_inspect.hpp"
 
@@ -123,13 +126,26 @@ int main(int argc, char** argv) {
   }
   if (!tracks.empty()) result = bundle_adjust(rig, points, n_table, obs, kNoise, priors);
 
-  const auto board_of = [&] {
+  const auto board_of = [&](const std::vector<Vec3>& points, int without = -1) {
     std::vector<Vec3> p;
-    for (int i : corners) p.push_back(points[i]);
+    for (int i : corners)
+      if (i % 6 != without) p.push_back(points[i]);
     return fit_checkerboard(p);
   };
-  rescale(rig, points, kSquare / board_of().square);
-  const Checkerboard board = board_of();
+  rescale(rig, points, kSquare / board_of(points).square);
+  const Checkerboard board = board_of(points);
+  std::vector<std::jthread> solvers;
+  for (int k = 0; k < 6; ++k)
+    solvers.emplace_back([&, k] {
+      Rig other = rig;
+      std::vector<Vec3> other_points = points;
+      std::vector<Observation> most = obs;
+      std::erase_if(most, [&](const Observation& o) { return o.point % 6 == k; });
+      bundle_adjust(other, other_points, n_table, most, kNoise, priors, 2);
+      rescale(other, other_points, kSquare / board_of(other_points, k).square);
+      save_rig(dir + "rig_" + std::to_string(k + 1) + ".json", other);
+    });
+  solvers.clear();  // wait for all six
 
   printf("%zu observations, %d outliers, %s\n", obs.size(), result.outliers,
          result.converged ? "converged" : "NOT CONVERGED");
