@@ -1,6 +1,6 @@
 // Measures a part: distances between opposite faces and diameters, with their uncertainty, compared with the CAD model.
 //
-//   measure <folder> <model.stl>
+//   measure <folder> <model.stl> [first step: 0, 1 or 2, as given to build/dense]
 //
 // The folder holds dense.ply (build/dense) and the rigs from build/calibrate. Which dimensions there are comes from the
 // CAD model. The side the part stands on is not visible, so the turntable's surface around the part takes its place.
@@ -39,10 +39,10 @@ Samples read_cloud(const std::string& path) {  // as written by build/dense: x y
 
 // Where a surface point would have been measured with another rig: the photos that face it show it where the first rig
 // says, and the other rig turns these pixels into a point again.
-Vec3 seen_with(const Rig& rig, const Rig& other, const Vec3& x, const Vec3& normal) {
+Vec3 seen_with(const Rig& rig, const Rig& other, int first, const Vec3& x, const Vec3& normal) {
   std::vector<Observation> views;
   for (int c = 0; c < int(rig.camera.size()); ++c)
-    for (int s = 0; s < int(rig.step.size()); s += 3) {
+    for (int s = first; s < int(rig.step.size()); s += 3) {
       const auto rotate = [](const Pose& p, const Vec3& v) {
         const Vec3 r(p[0], p[1], p[2]);
         return r.norm() > 0 ? Vec3(Eigen::AngleAxisd(r.norm(), r.normalized()) * v) : v;
@@ -58,11 +58,12 @@ Vec3 seen_with(const Rig& rig, const Rig& other, const Vec3& x, const Vec3& norm
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 3) {
-    fprintf(stderr, "usage: measure <folder> <model.stl>\n");
+  if (argc != 3 && argc != 4) {
+    fprintf(stderr, "usage: measure <folder> <model.stl> [first step]\n");
     return 1;
   }
   const std::string dir = std::string(argv[1]) + "/";
+  const int first = argc > 3 ? std::stoi(argv[3]) : 0;
   const Rig rig = load_rig(dir + "rig.json");
   const Samples cad = sample_stl(argv[2], 300000);
   const std::vector<Face> faces = find_faces(cad, 0.01);
@@ -121,14 +122,18 @@ int main(int argc, char** argv) {
           const Vec3 p = pose.inverse() * points[f][i];
           // The turntable is seen from above, although it stands for a face that looks down.
           const Vec3 facing = stands_on(faces[f]) ? Vec3::UnitZ() : Vec3(pose.linear().transpose() * outward(fitted[f], points[f][i]));
-          moved.push_back(pose * seen_with(rig, others[k], p, facing));
+          moved.push_back(pose * seen_with(rig, others[k], first, p, facing));
         }
         other_fits[k][f] = fit_face(faces[f], moved, false);
       }
     });
   }
 
-  printf("dimension          CAD     measured            difference   uncertainty from surface, cameras, scale\n");
+  // How far a face is turned against the CAD model, which is lined up with the part as a whole.
+  const auto tilt = [&](int f) {
+    return std::acos(std::min(1., std::abs(fitted[f].direction.dot(faces[f].direction)))) * 180 / M_PI;
+  };
+  printf("dimension          CAD     measured            difference   faces tilted by   uncertainty from surface, cameras, scale\n");
   for (const Dimension& d : dimensions) {
     if (from_surface[d.a] >= 1 || (d.b >= 0 && from_surface[d.b] >= 1)) {
       const double least = d.b < 0 ? covered[d.a] : std::min(covered[d.a], covered[d.b]);
@@ -144,8 +149,8 @@ int main(int argc, char** argv) {
     for (double c : change) cameras += (c - mean) * (c - mean) * 5 / 6;  // jackknife
     cameras = std::sqrt(cameras);
     const double scale = kScale * v, u = 2 * std::sqrt(surface * surface + cameras * cameras + scale * scale);
-    printf("%-13s %8.2f   %8.3f +- %.3f mm   %+7.3f %s   %.3f, %.3f, %.3f\n", d.name.c_str(), d.nominal, v, u, v - d.nominal,
-           std::abs(v - d.nominal) > u ? "*" : " ", surface, cameras, scale);
+    printf("%-13s %8.2f   %8.3f +- %.3f mm   %+7.3f %s   %4.1f, %4.1f deg   %.3f, %.3f, %.3f\n", d.name.c_str(), d.nominal, v, u,
+           v - d.nominal, std::abs(v - d.nominal) > u ? "*" : " ", tilt(d.a), tilt(d.b < 0 ? d.a : d.b), surface, cameras, scale);
   }
   printf("+- is two standard deviations. * marks differences larger than that.\n");
 }

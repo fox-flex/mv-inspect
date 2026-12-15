@@ -1,9 +1,10 @@
 // Builds the dense cloud of a part from the photos of a solved scan.
 //
-//   dense <folder with rig.json> <folder with the photos> <radius> <height>
+//   dense <folder with rig.json> <folder with the photos> <radius> <height> [first step: 0, 1 or 2]
 //
 // Radius and height of the part in mm, seen from the turntable's centre. Every third turntable step is used, from all
-// five cameras: 120 photos at half resolution. Writes dense.ply (points with surface directions, mm).
+// five cameras: 120 photos at half resolution. Another first step gives another 120 photos. Writes dense.ply (points
+// with surface directions, mm).
 #include <Eigen/Geometry>
 #include <algorithm>
 #include <chrono>
@@ -95,19 +96,20 @@ void write_ply(const std::string& path, const std::vector<SurfacePoint>& points)
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 5) {
-    fprintf(stderr, "usage: dense <folder with rig.json> <folder with the photos> <radius> <height>\n");
+  if (argc != 5 && argc != 6) {
+    fprintf(stderr, "usage: dense <folder with rig.json> <folder with the photos> <radius> <height> [first step]\n");
     return 1;
   }
   const std::string dir = std::string(argv[1]) + "/";
   const float radius = std::stof(argv[3]), height = std::stof(argv[4]);
+  const int first = argc > 5 ? std::stoi(argv[5]) : 0;
   const Rig rig = load_rig(dir + "rig.json");
   const auto start = std::chrono::steady_clock::now();
   const auto seconds = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
 
   std::vector<View> views(5 * 24);
   cv::parallel_for_(cv::Range(0, int(views.size())), [&](const cv::Range& r) {
-    for (int i = r.start; i < r.end; ++i) views[i] = cut_out(rig, i / 24, i % 24 * 3, argv[2], radius, height);
+    for (int i = r.start; i < r.end; ++i) views[i] = cut_out(rig, i / 24, first + i % 24 * 3, argv[2], radius, height);
   });
   const std::vector<std::vector<int>> others = choose_others(views, height);
   printf("%zu photos read, %.0f s\n", views.size(), seconds());

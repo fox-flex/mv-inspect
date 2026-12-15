@@ -22,9 +22,9 @@ No data was collected for this project.
 | [MOADv2](https://github.com/pgavriel/MOADv2) (NIST, UMass Lowell) | industrial parts with their CAD models; each scan is 360 photos of 24 MP, from 5 cameras at 72 turntable steps | not stated |
 
 MOADv2 states no licence, so its photos are not in this repository. `tools/download.py` gets them from the
-dataset's public bucket: 3.4 GB for the two scans used here, written to `data/moad`. The two parts were
+dataset's public bucket: 5.1 GB for the three scans used here, written to `data/moad`. The two parts were
 picked to be different: a steel bar with flat faces and visible texture, and a white plastic gear with
-almost none.
+almost none. The bar was scanned twice; the second scan is used in section 7.
 
 MOADv2 also ships a camera pose for every photo, but those poses are computed, not measured: its 161
 scans share five camera files, and each file puts the cameras on perfect circles with turntable steps of
@@ -120,6 +120,22 @@ Each one is fitted to the measured points that belong to it, and distances and d
 - On a made-up part with known sizes, 94 % of 200 errors are within the stated uncertainty (`tests/test_features.cpp`).
 - The gear gets no numbers here. Less than half of each of its faces was measured, and the program refuses to guess.
 
+**7. Repeatability** (`tools/repeat.py`). Does the stated uncertainty hold? In the second scan the bar stands upside
+down. Both scans are split into three groups that share no photo, and for each group everything is solved and measured
+again, starting with the cameras.
+
+| steel bar, six measurements | height | width | thickness |
+|---|---|---|---|
+| mean | 49.826 mm | 16.019 mm | 9.984 mm |
+| standard deviation | **0.008 mm** | **0.003 mm** | **0.003 mm** |
+| stated, from surface and cameras | 0.009 mm | 0.004 mm | 0.004 mm |
+
+- The results scatter 0.6 to 0.8 times as much as stated, so the uncertainty is not too optimistic.
+- The scale is not tested by this. Every scan takes it from the same checkerboard, so its 0.1 % is the same each time.
+- **Both ends of the bar are cut about 1° off square.** The upper end is measured directly, the lower one shows as a
+  lean of the whole bar. The second scan swaps the two ends and finds the same: 0.8° and 1.2° in the first scan, 1.0°
+  and 1.1° in the second.
+
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
 ## Run it
@@ -161,6 +177,15 @@ build/dense data/out/atb1_gear-large/pose-a data/moad/atb1_gear-large/pose-a/DSL
 build/measure data/out/atb1_bar-16mm/pose-a data/moad/atb1_bar-16mm/cad/bar-16mm_cad.stl
 ```
 ```bash
+python3 tools/download.py atb1_bar-16mm/pose-b && .venv/bin/python tools/table_map.py atb1_bar-16mm/pose-b
+```
+```bash
+build/calibrate data/out/atb1_bar-16mm/pose-b && .venv/bin/python tools/part_points.py atb1_bar-16mm/pose-b 14 54
+```
+```bash
+.venv/bin/python tools/repeat.py atb1_bar-16mm 14 54 pose-a pose-b
+```
+```bash
 .venv/bin/python -m pytest -s tests
 ```
 
@@ -179,7 +204,7 @@ Optional, after unpacking an [OpenMVS release](https://github.com/cdcseacave/ope
 - [x] Dense mesh, with own code and with OpenMVS
 - [x] Mesh to CAD: alignment and deviation map
 - [x] Dimensions with uncertainty
-- [ ] Repeatability: a second scan, and separate subsets of the photos
+- [x] Repeatability: a second scan, and separate groups of the photos
 - [ ] Difficult parts: shiny metal, no texture
 - [ ] CAD to image: registration from edges
 - [ ] Accuracy against scanned ground truth

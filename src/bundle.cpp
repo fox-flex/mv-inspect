@@ -101,7 +101,9 @@ BundleResult bundle_adjust(Rig& rig, std::vector<Vec3>& points, size_t n_table, 
           Prior<3>::cost({x[0], x[1], x[2]}, {p.loose, p.loose, i < n_table ? p.flat : p.loose}), nullptr,
           points[i].data());
     }
-    problem.SetParameterBlockConstant(rig.step[0].data());
+    // The turntable moves relative to the first step that has photos.
+    const auto earlier = [](const Observation& a, const Observation& b) { return a.step < b.step; };
+    problem.SetParameterBlockConstant(rig.step[std::min_element(obs.begin(), obs.end(), earlier)->step].data());
 
     ceres::Solver::Options options;
     options.linear_solver_type = ceres::DENSE_SCHUR;  // points are eliminated first, about 1200 unknowns remain

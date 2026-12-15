@@ -113,7 +113,7 @@ std::vector<Observation> find_points(const Rig& rig, const std::vector<Vec3>& po
 // Error of the solved rig for new points on the part, in pixels and per camera (95 % of the photos are better).
 // The solved scene is first laid over the true one using the turntable, because its position and scale are free.
 std::array<double, 5> error_at_part(const Rig& truth, const std::vector<Vec3>& table, const Rig& solved,
-                                    const std::vector<Vec3>& solved_table, Rng& rng) {
+                                    const std::vector<Vec3>& solved_table, int first, int stride, Rng& rng) {
   Eigen::Matrix3Xd from(3, table.size()), to(3, table.size());
   for (size_t i = 0; i < table.size(); ++i) from.col(i) = table[i], to.col(i) = solved_table[i];
   const Eigen::Affine3d align(Eigen::umeyama(from, to, true));
@@ -121,7 +121,7 @@ std::array<double, 5> error_at_part(const Rig& truth, const std::vector<Vec3>& t
   std::array<double, 5> worst;
   for (int c = 0; c < 5; ++c) {
     std::vector<double> e;
-    for (int s = 0; s < 72; ++s)
+    for (int s = first; s < 72; s += stride)
       for (const Vec3& p : part) e.push_back((project(solved, c, s, align * p) - see(truth, c, s, p)).norm());
     std::sort(e.begin(), e.end());
     worst[c] = e[e.size() * 95 / 100];
@@ -129,21 +129,22 @@ std::array<double, 5> error_at_part(const Rig& truth, const std::vector<Vec3>& t
   return worst;
 }
 
-// Solve the made-up rig from the design, with some points on the part or none.
-std::array<double, 5> solve(int n_part) {
+// Solve the made-up rig from the design, with some points on the part or none, and with all steps or some.
+std::array<double, 5> solve(int n_part, int first = 0, int stride = 1) {
   Rng rng(2);
   const Rig truth = built_rig(rng);
   const std::vector<Vec3> table = table_points(rng, 1200);
   std::vector<Vec3> all = table;
   for (const Vec3& p : part_points(rng, n_part)) all.push_back(p);
-  const std::vector<Observation> obs = find_points(truth, all, rng);
+  std::vector<Observation> obs = find_points(truth, all, rng);
+  std::erase_if(obs, [&](const Observation& o) { return o.step % stride != first; });
 
   Rig rig = ideal_rig();
   std::vector<Vec3> points = all;
   for (size_t i = 0; i < points.size(); ++i) points[i][2] = i < table.size() ? 0 : 25;
-  const auto before = error_at_part(truth, table, rig, points, rng);
+  const auto before = error_at_part(truth, table, rig, points, first, stride, rng);
   const BundleResult r = bundle_adjust(rig, points, table.size(), obs, 0.4);
-  const auto after = error_at_part(truth, table, rig, points, rng);
+  const auto after = error_at_part(truth, table, rig, points, first, stride, rng);
   EXPECT_TRUE(r.converged);
   printf("%zu observations, %d outliers left out, rms %.2f px\n", obs.size(), r.outliers, r.rms);
   printf("error at the part, cameras 1 to 5: before");
@@ -187,5 +188,10 @@ TEST(Bundle, TurntableAloneIsEnoughForAllButTheTopCamera) {
 
 TEST(Bundle, PointsOnThePartFixTheTopCameraToo) {
   const auto error = solve(300);
+  for (int c = 0; c < 5; ++c) EXPECT_LT(error[c], 0.5) << "camera " << c + 1;
+}
+
+TEST(Bundle, WorksWithAThirdOfThePhotos) {  // one of the groups of tools/repeat.py, without the first step
+  const auto error = solve(300, 1, 3);
   for (int c = 0; c < 5; ++c) EXPECT_LT(error[c], 0.5) << "camera " << c + 1;
 }

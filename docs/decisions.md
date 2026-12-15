@@ -157,3 +157,19 @@ as 34.55 +- 0.09 mm instead of 34.98 mm: a confident wrong number, from a few po
 
 **Not included** are errors that stereo makes in the same way everywhere on a surface, for example on translucent
 plastic. They cannot be seen in the data itself, only against another method.
+
+## D10. Testing the uncertainty by repeating the measurement
+
+A stated uncertainty is a prediction: measure again, and the results will scatter by this much. `tools/repeat.py` checks
+it with six measurements of the steel bar.
+
+- **What is repeated.** Everything after taking the photos: cameras, scale, surface, alignment and fits. No photo is used
+  twice, and in the second scan the bar stands on its other end.
+- **How it is compared.** The scatter is divided by the stated uncertainty, which metrologists call the Birge ratio. A
+  value of 1 is exactly as stated, more is too optimistic. The result is 0.8, 0.8 and 0.6. It is probably below 1 because
+  the waviness of a real face counts as uncertainty, although it is the same every time.
+- **Between the scans** the results differ by 0.003 to 0.013 mm, more than between the groups of one scan. The stated
+  uncertainty covers this too, but two scans are few.
+- **What it cannot show.** Errors that are the same every time, above all the scale, because every scan uses the same
+  checkerboard. Only surface and cameras are compared here, and the full uncertainty in D9 is larger. Repeatability is
+  not accuracy.
