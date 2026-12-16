@@ -2,6 +2,7 @@
 // Units: mm, radians, pixels (a whole number is the centre of a pixel, as in OpenCV).
 #pragma once
 #include <Eigen/Core>
+#include <Eigen/Geometry>
 #include <array>
 #include <string>
 #include <vector>
@@ -32,6 +33,10 @@ Rig load_rig(const std::string& path);  // JSON with the same names
 void save_rig(const std::string& path, const Rig& rig);
 
 Eigen::Vector2d project(const Rig& rig, int camera, int step, const Vec3& point);
+
+// The inverse: all points on the turntable that this pixel may show. The line starts at the camera.
+using Line = Eigen::ParametrizedLine<double, 3>;
+Line line_of_sight(const Rig& rig, int camera, int step, const Eigen::Vector2d& pixel);
 
 // ---------- solving (src/bundle.cpp) ----------
 

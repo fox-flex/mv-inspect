@@ -25,12 +25,20 @@ std::vector<Face> find_faces(const Samples& cad, double min_area);
 std::vector<std::vector<int>> assign_points(const Samples& measured, const Samples& cad, const std::vector<Face>& faces,
                                             double reach, double margin);
 
+// Share of the measured points (in CAD coordinates) that lie deeper than this inside the part. They cannot be real. On
+// shiny metal, for example, reflections look like points behind the surface.
+double share_inside(const std::vector<Vec3>& points, const Samples& cad, double depth);
+
 // Share of a CAD face that has a measured point within reach.
 double coverage(const Face& face, const Samples& cad, const std::vector<Vec3>& points, double reach);
 
 // Least squares fit of a face to measured points, starting from the CAD face. Unless told otherwise, points far off the
 // bulk are left out. samples receives the indices of those that were used.
 Face fit_face(const Face& start, const std::vector<Vec3>& points, bool drop_outliers = true);
+
+// In how many of 36 directions around its axis a cylinder has points, and how long a CAD cylinder is.
+int directions(const Face& cylinder, const std::vector<Vec3>& points);
+double length(const Face& cylinder, const Samples& cad);
 
 // Signed distance of a point to a face, positive outside the material, and the direction away from the material there.
 double offset(const Face& face, const Vec3& point);

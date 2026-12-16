@@ -88,12 +88,10 @@ std::vector<Face> find_faces(const Samples& cad, double min_area) {
     }
     // Two or three flat faces can touch a common cylinder. A real one faces many ways: at least 8 of 36 directions.
     if (most_round > most_flat) {
-      std::array<bool, 36> faced{};
-      const Vec3 u = round.direction.unitOrthogonal(), v = round.direction.cross(u);
+      std::vector<Vec3> points;
       for (int i : few)
-        if (on(round, i, 0.05, 0.99))
-          faced[int((std::atan2(cad.normals[i].dot(v), cad.normals[i].dot(u)) / M_PI + 1) * 17.999)] = true;
-      if (std::count(faced.begin(), faced.end(), true) < 8) most_round = 0;
+        if (on(round, i, 0.05, 0.99)) points.push_back(cad.points[i]);
+      if (directions(round, points) < 8) most_round = 0;
     }
     const bool is_round = most_round > most_flat;
     Face best = is_round ? round : flat;
@@ -102,13 +100,26 @@ std::vector<Face> find_faces(const Samples& cad, double min_area) {
     for (int i : left)
       if (on(best, i, reach, cosine)) best.samples.push_back(i);
     if (best.samples.size() < enough) break;
-    // Reference point: the middle of the face, moved onto the plane or the axis.
-    Vec3 middle = Vec3::Zero();
-    for (int i : best.samples) middle += cad.points[i] / double(best.samples.size());
-    const Vec3 to_middle = middle - best.centre;
-    const double along = to_middle.dot(best.direction);
-    best.centre += is_round ? Vec3(along * best.direction) : Vec3(to_middle - along * best.direction);
     std::erase_if(left, [&](int i) { return on(best, i, reach, cosine); });
+    // Reference point: the middle of the face, moved onto the plane or the axis.
+    if (is_round) {
+      double low = 1e9, high = -1e9;
+      std::vector<double> radius;
+      for (int i : best.samples) {
+        const Vec3 d = cad.points[i] - best.centre;
+        const double along = d.dot(best.direction);
+        low = std::min(low, along), high = std::max(high, along);
+        radius.push_back((d - along * best.direction).norm());
+      }
+      best.centre += (low + high) / 2 * best.direction;
+      // Only the corners of the flat facets lie on the true cylinder, all other points inside it.
+      std::nth_element(radius.begin(), radius.end() - radius.size() / 20, radius.end());
+      best.radius = *(radius.end() - radius.size() / 20);
+    } else {
+      Vec3 middle = Vec3::Zero();
+      for (int i : best.samples) middle += cad.points[i] / double(best.samples.size());
+      best.centre = middle - offset(best, middle) * best.direction;
+    }
     faces.push_back(best);
   }
   return faces;
@@ -135,6 +146,34 @@ std::vector<std::vector<int>> assign_points(const Samples& measured, const Sampl
       of_face[face_of[closest]].push_back(int(i));
   }
   return of_face;
+}
+
+double share_inside(const std::vector<Vec3>& points, const Samples& cad, double depth) {
+  const Cloud cloud{cad.points};
+  const Tree tree(3, cloud);
+  long inside = 0;
+  for (const Vec3& p : points) {
+    uint32_t closest;
+    double d2;
+    inside += tree.knnSearch(p.data(), 1, &closest, &d2) > 0 && (p - cad.points[closest]).dot(cad.normals[closest]) < -depth;
+  }
+  return double(inside) / double(points.size());
+}
+
+int directions(const Face& f, const std::vector<Vec3>& points) {
+  std::array<bool, 36> seen{};
+  const Vec3 u = f.direction.unitOrthogonal(), v = f.direction.cross(u);
+  for (const Vec3& p : points) seen[int((std::atan2((p - f.centre).dot(v), (p - f.centre).dot(u)) / M_PI + 1) * 17.999)] = true;
+  return int(std::count(seen.begin(), seen.end(), true));
+}
+
+double length(const Face& f, const Samples& cad) {
+  double low = 1e9, high = -1e9;
+  for (int i : f.samples) {
+    const double along = (cad.points[i] - f.centre).dot(f.direction);
+    low = std::min(low, along), high = std::max(high, along);
+  }
+  return high - low;
 }
 
 double coverage(const Face& face, const Samples& cad, const std::vector<Vec3>& points, double reach) {

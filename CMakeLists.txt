@@ -26,7 +26,7 @@ add_library(surface_align STATIC ${surface_align_SOURCE_DIR}/src/cloud.cpp ${sur
 target_include_directories(surface_align SYSTEM PUBLIC ${surface_align_SOURCE_DIR}/src)
 target_link_libraries(surface_align PUBLIC Eigen3::Eigen nanoflann::nanoflann TBB::tbb)
 
-add_library(mv_inspect src/rig.cpp src/bundle.cpp src/measure.cpp src/stereo.cpp src/align.cpp src/features.cpp)
+add_library(mv_inspect src/rig.cpp src/bundle.cpp src/measure.cpp src/stereo.cpp src/align.cpp src/features.cpp src/outline.cpp)
 target_include_directories(mv_inspect PUBLIC src)
 target_include_directories(mv_inspect SYSTEM PUBLIC ${OpenCV_INCLUDE_DIRS})
 target_compile_options(mv_inspect PRIVATE -Wall -Wextra)
@@ -42,6 +42,6 @@ add_executable(measure apps/measure.cpp)
 target_link_libraries(measure mv_inspect)
 
 enable_testing()
-add_executable(tests tests/test_bundle.cpp tests/test_measure.cpp tests/test_stereo.cpp tests/test_align.cpp tests/test_features.cpp)
+add_executable(tests tests/test_bundle.cpp tests/test_measure.cpp tests/test_stereo.cpp tests/test_align.cpp tests/test_features.cpp tests/test_outline.cpp)
 target_link_libraries(tests mv_inspect GTest::gtest_main)
 add_test(NAME tests COMMAND tests)

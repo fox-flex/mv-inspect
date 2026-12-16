@@ -7,10 +7,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import repeat
 
-TABLE = """dimension          CAD     measured            difference   faces tilted by   uncertainty from surface, cameras, scale
-distance         50.00     49.822 +- 0.101 mm    -0.178 *    0.8,  1.2 deg   0.008, 0.006, 0.050
+TABLE = """dimension          CAD     measured            difference   faces tilted by   from      uncertainty from surface, cameras, scale
+distance         50.00     49.822 +- 0.101 mm    -0.178 *    0.8,  1.2 deg   stereo    0.008, 0.006, 0.050
 hole diameter    10.00   not measured: points on only 33 % of the face
-distance         10.00      9.983 +- 0.021 mm    -0.017      0.0,  0.0 deg   0.003, 0.004, 0.010
+distance         10.00      9.983 +- 0.021 mm    -0.017      0.0,  0.0 deg   stereo    0.003, 0.004, 0.010
 +- is two standard deviations. * marks differences larger than that.
 """
 

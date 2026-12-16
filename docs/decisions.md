@@ -143,7 +143,7 @@ within 0.5 mm of it, looks the same way, and is at least 0.8 mm away from any ot
 edges. Points far from the bulk are left out: reflections look like points behind the surface and would pull it inwards.
 
 **When to refuse.** A face needs measured points on at least half of its area. Without this rule the gear's hub came out
-as 34.55 +- 0.09 mm instead of 34.98 mm: a confident wrong number, from a few points along its rim.
+as 34.55 +- 0.09 mm: a confident wrong number, from a few points along its rim. Its outline gives 34.84 mm (D11).
 
 **Three sources of uncertainty**, added as squares:
 
@@ -173,3 +173,28 @@ it with six measurements of the steel bar.
 - **What it cannot show.** Errors that are the same every time, above all the scale, because every scan uses the same
   checkerboard. Only surface and cameras are compared here, and the full uncertainty in D9 is larger. Repeatability is
   not accuracy.
+
+## D11. Outlines, and where exactly an edge is
+
+Stereo compares texture. Where there is none, or where it does not turn with the part, the outline is still there.
+
+- **From an outline to surface points.** A line of sight through the outline touches the part. For a cylinder, the point
+  of touch is where the line comes closest to the axis. These points go through the same fit and the same uncertainty as
+  those from stereo (D9). The fit moves the axis a little, so both are repeated.
+- **What an edge is.** Edges are blurred. The true edge is where the light is halfway between both sides, but in light,
+  not in the values of the photo. Taken from the stored values, bright things look too large.
+- **Calibration on the checkerboard.** Its edges run straight between solved corners, yet they are found beside these
+  lines, for two reasons. The ink spreads, which is the same distance everywhere on the turntable: 0.036 and 0.046 mm in
+  the two scans measured this way. And the camera's tone curve shifts an edge, which is about the same number of pixels
+  everywhere. The cameras see the squares at very different sizes, so the two can be told apart. The right tone curve is the
+  one that leaves no shift in pixels: a power of 1.81 and 1.88 on top of the sRGB curve.
+- **Uncertainty.** 0.2 px for every outline. That is twice the disagreement between the cameras after the calibration
+  (0.09 px), because a part is not a checkerboard: other material, other blur. It is 0.025 mm in a diameter.
+- **When it counts.** One side of the edge has to be bright and the other dark, as in the calibration: the gear before the
+  dark turntable, the rod before the white wall. Before the turntable the rod has no usable outline, because at such a flat
+  angle metal mirrors what is behind it. The points must also cover at least 30 of 36 directions around the axis.
+- **Not for flat metal faces.** They mirror the wall over their full depth when seen along the surface. On the steel bar
+  this made the outline too narrow, so flat faces are left to stereo.
+- **A check, not an average.** Where both methods work, both results are printed.
+- **Shiny parts and the camera solution.** Tracked points on the rod mostly follow reflections and spoil the solution. The
+  rod therefore takes the top camera's lens from the bar's scan, as the gear does (D4).

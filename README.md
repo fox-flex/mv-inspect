@@ -22,9 +22,9 @@ No data was collected for this project.
 | [MOADv2](https://github.com/pgavriel/MOADv2) (NIST, UMass Lowell) | industrial parts with their CAD models; each scan is 360 photos of 24 MP, from 5 cameras at 72 turntable steps | not stated |
 
 MOADv2 states no licence, so its photos are not in this repository. `tools/download.py` gets them from the
-dataset's public bucket: 5.1 GB for the three scans used here, written to `data/moad`. The two parts were
-picked to be different: a steel bar with flat faces and visible texture, and a white plastic gear with
-almost none. The bar was scanned twice; the second scan is used in section 7.
+dataset's public bucket: 6.8 GB for the four scans used here, written to `data/moad`. The parts were picked
+to be different: a steel bar with flat faces and visible texture, a white plastic gear with almost none, and
+a shiny steel rod (section 8). The bar was scanned twice; the second scan is used in section 7.
 
 MOADv2 also ships a camera pose for every photo, but those poses are computed, not measured: its 161
 scans share five camera files, and each file puts the cameras on perfect circles with turntable steps of
@@ -118,7 +118,7 @@ Each one is fitted to the measured points that belong to it, and distances and d
 - The uncertainty has three sources: the surface points, the solved cameras and the scale. The scale dominates, with
   0.1 % of the length.
 - On a made-up part with known sizes, 94 % of 200 errors are within the stated uncertainty (`tests/test_features.cpp`).
-- The gear gets no numbers here. Less than half of each of its faces was measured, and the program refuses to guess.
+- The gear gets no numbers from its surface. Less than half of each face was measured, and the program refuses to guess.
 
 **7. Repeatability** (`tools/repeat.py`). Does the stated uncertainty hold? In the second scan the bar stands upside
 down. Both scans are split into three groups that share no photo, and for each group everything is solved and measured
@@ -135,6 +135,25 @@ again, starting with the cameras.
 - **Both ends of the bar are cut about 1° off square.** The upper end is measured directly, the lower one shows as a
   lean of the whole bar. The second scan swaps the two ends and finds the same: 0.8° and 1.2° in the first scan, 1.0°
   and 1.1° in the second.
+
+**8. Difficult parts** (`src/outline.cpp`). Stereo needs texture that turns with the part. The rod has reflections that
+stay in place while it turns, and the gear has no texture at all. But both have an outline, and a line of sight that just
+passes the outline touches the surface. So all outlines together give thousands of points around the part, without
+any texture.
+
+| diameter | CAD | from the surface (stereo) | from the outlines |
+|---|---|---|---|
+| steel rod | 16 mm | **15.891 ± 0.036 mm** | **15.895 ± 0.059 mm** |
+| gear, hub | 35 mm | not enough points | **34.840 ± 0.086 mm** |
+| gear, across the teeth | 62 mm | not enough points | **61.759 ± 0.133 mm** |
+
+- **Two independent methods agree on the rod to 0.004 mm.** It is 0.11 mm thinner than its CAD model, which is just
+  within the usual tolerance for drawn steel (h11). 16 % of its stereo points are false and lie inside the metal, against
+  1 % for the bar, but the fit leaves them out.
+- **Where exactly is an edge?** Cameras do not store light linearly, so bright things look larger than they are. The
+  correction is found on the checkerboard of the turntable. On a made-up cylinder of 35 mm it takes the error from 0.07 mm
+  to 0.003 mm (`tests/test_outline.cpp`).
+- Still missing for the gear: its heights and its bore. Their edges are not outlines.
 
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
@@ -174,7 +193,10 @@ build/dense data/out/atb1_gear-large/pose-a data/moad/atb1_gear-large/pose-a/DSL
 .venv/bin/python tools/deviation.py atb1_bar-16mm/pose-a && .venv/bin/python tools/deviation.py atb1_gear-large/pose-a
 ```
 ```bash
-build/measure data/out/atb1_bar-16mm/pose-a data/moad/atb1_bar-16mm/cad/bar-16mm_cad.stl
+build/measure data/out/atb1_bar-16mm/pose-a data/moad/atb1_bar-16mm/cad/bar-16mm_cad.stl data/moad/atb1_bar-16mm/pose-a/DSLR
+```
+```bash
+build/measure data/out/atb1_gear-large/pose-a data/moad/atb1_gear-large/cad/gear-large_cad.stl data/moad/atb1_gear-large/pose-a/DSLR
 ```
 ```bash
 python3 tools/download.py atb1_bar-16mm/pose-b && .venv/bin/python tools/table_map.py atb1_bar-16mm/pose-b
@@ -184,6 +206,18 @@ build/calibrate data/out/atb1_bar-16mm/pose-b && .venv/bin/python tools/part_poi
 ```
 ```bash
 .venv/bin/python tools/repeat.py atb1_bar-16mm 14 54 pose-a pose-b
+```
+```bash
+python3 tools/download.py atb1_rod-16mm/pose-a && .venv/bin/python tools/table_map.py atb1_rod-16mm/pose-a
+```
+```bash
+build/calibrate data/out/atb1_rod-16mm/pose-a data/out/atb1_bar-16mm/pose-a/rig.json
+```
+```bash
+build/dense data/out/atb1_rod-16mm/pose-a data/moad/atb1_rod-16mm/pose-a/DSLR 14 54
+```
+```bash
+build/measure data/out/atb1_rod-16mm/pose-a data/moad/atb1_rod-16mm/cad/rod-16mm_cad.stl data/moad/atb1_rod-16mm/pose-a/DSLR
 ```
 ```bash
 .venv/bin/python -m pytest -s tests
@@ -205,6 +239,6 @@ Optional, after unpacking an [OpenMVS release](https://github.com/cdcseacave/ope
 - [x] Mesh to CAD: alignment and deviation map
 - [x] Dimensions with uncertainty
 - [x] Repeatability: a second scan, and separate groups of the photos
-- [ ] Difficult parts: shiny metal, no texture
+- [x] Difficult parts: shiny metal, no texture
 - [ ] CAD to image: registration from edges
 - [ ] Accuracy against scanned ground truth

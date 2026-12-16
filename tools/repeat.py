@@ -33,10 +33,10 @@ def group_folder(scan, k):
 
 
 def read_table(text):
-    """What build/measure prints, as {CAD size: (measured, uncertainty)}. The uncertainty is one standard deviation
-    from surface and cameras. The scale is left out: all scans take it from the same checkerboard."""
+    """What build/measure prints, as {CAD size: (measured from stereo, uncertainty)}. The uncertainty is one standard
+    deviation from surface and cameras. The scale is left out: all scans take it from the same checkerboard."""
     number = r"(-?[\d.]+)"
-    rows = re.findall(rf"^\D+ {number} +{number} \+- .* {number}, {number}, {number}$", text, re.M)
+    rows = re.findall(rf"^\D+ {number} +{number} \+- .* stereo +{number}, {number}, {number}$", text, re.M)
     return {float(cad): (float(v), float(np.hypot(float(surface), float(cameras)))) for cad, v, surface, cameras, _ in rows}
 
 
@@ -51,10 +51,10 @@ def measure(obj, scan, radius, height, k):
     def run(program, *args):
         return subprocess.run([BUILD / program, *map(str, args)], check=True, stdout=subprocess.PIPE, text=True).stdout
 
-    folder = group_folder(f"{obj}/{scan}", k)
+    folder, photos = group_folder(f"{obj}/{scan}", k), DATA / f"moad/{obj}/{scan}/DSLR"
     run("calibrate", folder)
-    run("dense", folder, DATA / f"moad/{obj}/{scan}/DSLR", radius, height, k)
-    return read_table(run("measure", folder, DATA / f"moad/{obj}/cad/{obj.split('_', 1)[1]}_cad.stl", k))
+    run("dense", folder, photos, radius, height, k)
+    return read_table(run("measure", folder, DATA / f"moad/{obj}/cad/{obj.split('_', 1)[1]}_cad.stl", photos, k))
 
 
 if __name__ == "__main__":
