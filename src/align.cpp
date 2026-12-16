@@ -31,21 +31,26 @@ std::vector<Vec3> pick(const std::vector<Vec3>& points, size_t count) {
 
 }  // namespace
 
-Samples sample_stl(const std::string& path, int count) {
+std::vector<Triangle> read_stl(const std::string& path) {
   std::ifstream in(path, std::ios::binary);
   char header[80];
   uint32_t n = 0;
   if (!in.read(header, 80) || !in.read(reinterpret_cast<char*>(&n), 4)) throw std::runtime_error("cannot read " + path);
-  std::vector<std::array<Vec3, 3>> triangles(n);
-  std::vector<double> area(n);
-  for (uint32_t i = 0; i < n; ++i) {
+  std::vector<Triangle> triangles(n);
+  for (Triangle& t : triangles) {
     char record[50];  // normal, three corners, two spare bytes
     if (!in.read(record, 50)) throw std::runtime_error(path + " is not a binary STL file");
     float v[12];
     std::memcpy(v, record, 48);
-    for (int k = 0; k < 3; ++k) triangles[i][k] = Vec3(v[3 + 3 * k], v[4 + 3 * k], v[5 + 3 * k]);
-    area[i] = (triangles[i][1] - triangles[i][0]).cross(triangles[i][2] - triangles[i][0]).norm() / 2;
+    for (int k = 0; k < 3; ++k) t[k] = Vec3(v[3 + 3 * k], v[4 + 3 * k], v[5 + 3 * k]);
   }
+  return triangles;
+}
+
+Samples sample_stl(const std::string& path, int count) {
+  const std::vector<Triangle> triangles = read_stl(path);
+  std::vector<double> area;
+  for (const auto& [a, b, c] : triangles) area.push_back((b - a).cross(c - a).norm() / 2);
   Samples s;
   std::mt19937 rng(0);
   std::discrete_distribution<uint32_t> triangle(area.begin(), area.end());

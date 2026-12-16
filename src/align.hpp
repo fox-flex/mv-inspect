@@ -12,6 +12,9 @@ struct Samples {  // points on a surface with their outward directions
   std::vector<Vec3> points, normals;
 };
 
+using Triangle = std::array<Vec3, 3>;  // corners, counter-clockwise seen from outside
+std::vector<Triangle> read_stl(const std::string& path);  // binary STL
+
 // Evenly spread points on the surface of a binary STL file.
 Samples sample_stl(const std::string& path, int count);
 

@@ -113,11 +113,11 @@ Each one is fitted to the measured points that belong to it, and distances and d
 |---|---|---|---|
 | width | 16 mm | **16.019 ± 0.033 mm** | +0.019 mm |
 | thickness | 10 mm | **9.983 ± 0.021 mm** | -0.017 mm |
-| height, from the turntable to the middle of the top | 50 mm | **49.822 ± 0.101 mm** | -0.178 mm, more than the uncertainty |
+| height, from the turntable to the middle of the top | 50 mm | **49.822 ± 0.142 mm** | -0.178 mm, more than the uncertainty |
 
-- The uncertainty has three sources: the surface points, the solved cameras and the scale. The scale dominates, with
-  0.1 % of the length.
-- On a made-up part with known sizes, 94 % of 200 errors are within the stated uncertainty (`tests/test_features.cpp`).
+- The uncertainty has four sources: the surface points, the solved cameras, the scale (0.1 % of the length) and, for
+  heights, the turntable under the part, which no camera sees (section 10). The last two dominate.
+- On a made-up part with known sizes, 94 % of 240 errors are within the stated uncertainty (`tests/test_features.cpp`).
 - The gear gets no numbers from its surface. Less than half of each face was measured, and the program refuses to guess.
 
 **7. Repeatability** (`tools/repeat.py`). Does the stated uncertainty hold? In the second scan the bar stands upside
@@ -131,7 +131,7 @@ again, starting with the cameras.
 | stated, from surface and cameras | 0.009 mm | 0.004 mm | 0.004 mm |
 
 - The results scatter 0.6 to 0.8 times as much as stated, so the uncertainty is not too optimistic.
-- The scale is not tested by this. Every scan takes it from the same checkerboard, so its 0.1 % is the same each time.
+- The scale and the turntable are not tested by this. Every scan uses the same ones, so their errors repeat as well.
 - **Both ends of the bar are cut about 1° off square.** The upper end is measured directly, the lower one shows as a
   lean of the whole bar. The second scan swaps the two ends and finds the same: 0.8° and 1.2° in the first scan, 1.0°
   and 1.1° in the second.
@@ -143,9 +143,9 @@ any texture.
 
 | diameter | CAD | from the surface (stereo) | from the outlines |
 |---|---|---|---|
-| steel rod | 16 mm | **15.891 ± 0.036 mm** | **15.895 ± 0.059 mm** |
+| steel rod | 16 mm | **15.891 ± 0.036 mm** | **15.895 ± 0.060 mm** |
 | gear, hub | 35 mm | not enough points | **34.840 ± 0.086 mm** |
-| gear, across the teeth | 62 mm | not enough points | **61.759 ± 0.133 mm** |
+| gear, across the teeth | 62 mm | not enough points | **61.759 ± 0.134 mm** |
 
 - **Two independent methods agree on the rod to 0.004 mm.** It is 0.11 mm thinner than its CAD model, which is just
   within the usual tolerance for drawn steel (h11). 16 % of its stereo points are false and lie inside the metal, against
@@ -153,7 +153,33 @@ any texture.
 - **Where exactly is an edge?** Cameras do not store light linearly, so bright things look larger than they are. The
   correction is found on the checkerboard of the turntable. On a made-up cylinder of 35 mm it takes the error from 0.07 mm
   to 0.003 mm (`tests/test_outline.cpp`).
-- Still missing for the gear: its heights and its bore. Their edges are not outlines.
+
+**9. The CAD model in the photos** (`src/edges.cpp`). Registers the CAD model directly to the photos, by its edges. For
+every photo the program works out which edges of the model form its outline, finds them in the photo, and solves for the
+position of the part and for how far each of its faces is from where the CAD model has it. So one fit gives all sizes.
+
+| gear | CAD | measured |
+|---|---|---|
+| across the teeth | 62 mm | 61.698 ± 0.156 mm |
+| between the teeth | 57.51 mm | 57.462 ± 0.174 mm |
+| hub | 35 mm | 34.842 ± 0.086 mm |
+| bore | 10 mm | 9.950 ± 0.055 mm |
+| height of the hub above the gear's face | 10 mm | 9.931 ± 0.084 mm |
+| height of the gear's face above the turntable | 10 mm | 10.106 ± 0.137 mm |
+| total height above the turntable | 20 mm | 20.037 ± 0.124 mm |
+
+- **The hub agrees with section 8 to 0.002 mm.** The fitted model lies 0.044 mm (0.7 px) beside the photos' edges. Most of
+  that is real: the gear's teeth taper, and those of its CAD model do not.
+- On made-up photos of a part that differs from its CAD model by up to 0.15 mm, all sizes are found to 0.004 mm, from a
+  start that is 0.4 mm and 0.9° off (`tests/test_edges.cpp`).
+- One size of the CAD model is missing: too few edges show the 3.24 mm screw hole in the hub.
+- Refused for the rod and the bar: only 15 % and 10 % of their outlines show a clear edge, because metal mirrors its
+  background. At least half is required.
+
+**10. The side no camera sees** (`tools/full_length.py`). Heights start at the turntable beside the part, because the side
+it stands on is hidden. How good is that? The two scans of the bar show one end each, and the texture on its sides joins
+them: the full length is **49.872 mm**, and the four sides agree to 0.005 mm (standard deviation). The heights measured from
+the turntable are 0.05 mm shorter in both scans: its surface is not perfectly flat. That is the uncertainty used for it.
 
 Why it is done this way: [docs/decisions.md](docs/decisions.md).
 
@@ -208,6 +234,9 @@ build/calibrate data/out/atb1_bar-16mm/pose-b && .venv/bin/python tools/part_poi
 .venv/bin/python tools/repeat.py atb1_bar-16mm 14 54 pose-a pose-b
 ```
 ```bash
+build/dense data/out/atb1_bar-16mm/pose-b data/moad/atb1_bar-16mm/pose-b/DSLR 14 54 && .venv/bin/python tools/full_length.py atb1_bar-16mm pose-a pose-b
+```
+```bash
 python3 tools/download.py atb1_rod-16mm/pose-a && .venv/bin/python tools/table_map.py atb1_rod-16mm/pose-a
 ```
 ```bash
@@ -240,5 +269,5 @@ Optional, after unpacking an [OpenMVS release](https://github.com/cdcseacave/ope
 - [x] Dimensions with uncertainty
 - [x] Repeatability: a second scan, and separate groups of the photos
 - [x] Difficult parts: shiny metal, no texture
-- [ ] CAD to image: registration from edges
+- [x] CAD to image: registration from edges
 - [ ] Accuracy against scanned ground truth

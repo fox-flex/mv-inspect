@@ -57,9 +57,9 @@ TEST(Features, FindsTheFacesOfACadModel) {
   const std::vector<Face> faces = find_faces(flanged_tube(100000), 0.02);
   std::vector<double> nominal;
   for (const Dimension& d : list_dimensions(faces)) nominal.push_back(d.nominal), printf("%s %.3f\n", d.name.c_str(), d.nominal);
-  ASSERT_EQ(nominal.size(), 5u);
-  const double truth[] = {40, 24, 20, 10, 8};
-  for (int i = 0; i < 5; ++i) EXPECT_NEAR(nominal[i], truth[i], 0.005);
+  ASSERT_EQ(nominal.size(), 6u);
+  const double truth[] = {40, 24, 20, 12, 10, 8};  // 12: the step from the flange to the tube's end
+  for (int i = 0; i < 6; ++i) EXPECT_NEAR(nominal[i], truth[i], 0.005);
 }
 
 TEST(Features, MeasuresWithAnHonestUncertainty) {

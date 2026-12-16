@@ -54,7 +54,8 @@ struct Dimension {
   int a = -1, b = -1;  // faces: a distance between two planes, or b = -1 for a diameter
   double nominal = 0;
 };
-// All distances between opposite parallel planes, and all diameters.
+// All distances between parallel planes ("distance" if they face opposite ways, "step" if they face the same way), and all
+// diameters.
 std::vector<Dimension> list_dimensions(const std::vector<Face>& cad);
 double value(const Dimension& d, const std::vector<Face>& faces, const std::vector<Face>& cad);
 

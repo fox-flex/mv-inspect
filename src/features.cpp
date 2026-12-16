@@ -258,9 +258,12 @@ std::vector<Dimension> list_dimensions(const std::vector<Face>& cad) {
   std::vector<Dimension> list;
   for (int a = 0; a < int(cad.size()); ++a) {
     if (cad[a].round) list.push_back({cad[a].hole ? "hole diameter" : "diameter", a, -1, 2 * cad[a].radius});
-    for (int b = a + 1; b < int(cad.size()); ++b)
-      if (!cad[a].round && !cad[b].round && cad[a].direction.dot(cad[b].direction) < -0.9999)
-        if (const double d = cad[a].direction.dot(cad[a].centre - cad[b].centre); d > 0) list.push_back({"distance", a, b, d});
+    for (int b = 0; b < int(cad.size()); ++b) {
+      if (b == a || cad[a].round || cad[b].round) continue;
+      const double same = cad[a].direction.dot(cad[b].direction), d = cad[a].direction.dot(cad[a].centre - cad[b].centre);
+      if (same < -0.9999 && a < b && d > 0) list.push_back({"distance", a, b, d});
+      if (same > 0.9999 && d > 0.01) list.push_back({"step", a, b, d});
+    }
   }
   std::sort(list.begin(), list.end(), [](const Dimension& x, const Dimension& y) { return x.nominal > y.nominal; });
   return list;

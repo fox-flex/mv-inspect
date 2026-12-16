@@ -145,7 +145,7 @@ edges. Points far from the bulk are left out: reflections look like points behin
 **When to refuse.** A face needs measured points on at least half of its area. Without this rule the gear's hub came out
 as 34.55 +- 0.09 mm: a confident wrong number, from a few points along its rim. Its outline gives 34.84 mm (D11).
 
-**Three sources of uncertainty**, added as squares:
+**Four sources of uncertainty**, added as squares:
 
 - **Surface.** Thousands of points do not make a face exact to a micrometre, because neighbours share their error. So
   the face is divided into 5 mm cells, and the spread of the cells' means counts. With 5 mm cells, 94 % of the errors on
@@ -153,7 +153,8 @@ as 34.55 +- 0.09 mm: a confident wrong number, from a few points along its rim. 
   bar the estimate stops growing at 4 to 6 mm as well.
 - **Cameras.** Everything is solved six more times, each time without a sixth of the points. How much a dimension moves
   between these solutions is its uncertainty (jackknife): 0.003 mm or less.
-- **Scale.** 0.1 %, from the stretched print of the checkerboard (D5). This is the largest part for the bar.
+- **Scale.** 0.1 %, from the stretched print of the checkerboard (D5).
+- **Turntable.** 0.05 mm for every distance that starts at the side the part stands on (D13).
 
 **Not included** are errors that stereo makes in the same way everywhere on a surface, for example on translucent
 plastic. They cannot be seen in the data itself, only against another method.
@@ -189,7 +190,7 @@ Stereo compares texture. Where there is none, or where it does not turn with the
   everywhere. The cameras see the squares at very different sizes, so the two can be told apart. The right tone curve is the
   one that leaves no shift in pixels: a power of 1.81 and 1.88 on top of the sRGB curve.
 - **Uncertainty.** 0.2 px for every outline. That is twice the disagreement between the cameras after the calibration
-  (0.09 px), because a part is not a checkerboard: other material, other blur. It is 0.025 mm in a diameter.
+  (0.09 px), because a part is not a checkerboard: other material, other blur. It is 0.026 mm in a diameter.
 - **When it counts.** One side of the edge has to be bright and the other dark, as in the calibration: the gear before the
   dark turntable, the rod before the white wall. Before the turntable the rod has no usable outline, because at such a flat
   angle metal mirrors what is behind it. The points must also cover at least 30 of 36 directions around the axis.
@@ -198,3 +199,39 @@ Stereo compares texture. Where there is none, or where it does not turn with the
 - **A check, not an average.** Where both methods work, both results are printed.
 - **Shiny parts and the camera solution.** Tracked points on the rod mostly follow reflections and spoil the solution. The
   rod therefore takes the top camera's lens from the bar's scan, as the gear does (D4).
+
+## D12. The CAD model in the photos
+
+Outlines of single round faces (D11) give diameters, but no heights and no holes. Fitting the whole model gives all of them.
+
+- **Which edges.** Those between a facet that faces the camera and one that does not. Seen from the camera they form the
+  model's outline. A depth map of the model tells which of them are hidden. Inner edges, white against white on the gear,
+  are not used.
+- **Not at corners.** Blur makes corners look rounder than they are. An edge counts only where the model's outline runs
+  straight for 5 px to both sides.
+- **The faces may move.** With a rigid model, a part that differs from its CAD model pulls the fit in all directions. So
+  every face may lie further out or further in: the listed flat and round faces, and every other connected piece, such as a
+  chamfer or one side of a tooth. One common offset for all small pieces was tried first and was worse, because it applied
+  the slimmer teeth to the chamfers as well.
+- **Solved together.** Position (6 unknowns) and all offsets, by robust least squares over all photos. Then the edges are
+  searched again from the better position, six times in total. A weak pull towards the CAD model holds what the photos do
+  not show.
+- **What is reported.** A face counts if the scatter of its edges leaves less than 0.005 mm of uncertainty. The gear's screw
+  hole does not reach that. How much the cameras disagree about a face is part of its uncertainty; for the gear this shows the
+  taper of its teeth.
+- **The start** comes from the surface points (D8). It was off by 1.4 degrees for the gear. More than 3 degrees would end
+  up on the next tooth, which is the same gear, except for its screw hole.
+
+## D13. The side the part stands on
+
+It is hidden in every photo. The turntable's surface beside the part stands in for it, but that surface is not flat: near its
+centre it goes up and down by 0.1 to 0.3 mm. In each scan all five cameras see the same shape on their own, so it is real and
+not an effect of the lenses.
+
+- **Checked without the turntable.** The bar's second scan shows its other end, and the texture of its sides joins the two
+  scans. The length found this way is 0.05 mm more than the height above the turntable, in both scans. This became the
+  uncertainty of the turntable.
+- **Repeating the measurement did not show it** (D10): the height came out the same six times, and was wrong by the same
+  0.05 mm every time.
+- **Better where possible.** The height of the gear's hub above its toothed part needs no turntable, so such steps between
+  parallel faces are listed as well.
