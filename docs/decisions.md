@@ -1,6 +1,6 @@
 # Design decisions
 
-Short records of the choices that shaped the code, and why.
+Short records of the choices that shaped the code, and why. What the code does is described in [how-it-works.md](how-it-works.md).
 
 ## D1. Locate the cameras from the turntable, not from the part
 
@@ -64,8 +64,8 @@ on a part. With them, camera 5 is as good as the others (0.08 px). A part withou
 from the scan of a textured one.
 
 **On the real scans.** The steel bar has thousands of such points. A fifth of them are kept out of the solve and
-located twice, from one camera alone and from the next one alone: the heights agree to 0.2 % or better for all
-cameras, 0.1 mm at the top of the bar. The gear has no texture. With and without the bar's lens, camera 5 sees
+located twice, from one camera alone and from the next one alone: the heights agree to 0.43 % or better for all
+cameras, 0.2 mm at the top of the bar. The gear has no texture. With and without the bar's lens, camera 5 sees
 the gear's top 1.2 px (0.08 mm) apart, while the other cameras move by less than 0.1 px.
 
 **Rejected.** Modelling the off-centre lens (tangential distortion). It fitted the turntable slightly better,
