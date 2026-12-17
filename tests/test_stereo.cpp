@@ -76,6 +76,21 @@ View photograph(float height_deg, float turn_deg, cv::Mat1f& depth) {
 
 }  // namespace
 
+TEST(Stereo, SplitsAProjectionMatrix) {
+  Eigen::Matrix3d K;
+  K << 2890, 0.3, 820, 0, 2880, 610, 0, 0, 1;
+  const Eigen::Matrix3d R(Eigen::AngleAxisd(2.1, Eigen::Vector3d(1, -2, 0.5).normalized()));
+  const Eigen::Vector3d t(30, -40, 650);
+  for (const double scale : {1., -0.37}) {
+    Eigen::Matrix<double, 3, 4> P;
+    P << scale * K * R, scale * K * t;
+    const View v = view_from_projection({}, P);
+    EXPECT_LT((v.K - K.cast<float>()).norm(), 0.01);
+    EXPECT_LT((v.R - R.cast<float>()).norm(), 1e-5);
+    EXPECT_LT((v.t - t.cast<float>()).norm(), 1e-3);
+  }
+}
+
 TEST(Stereo, RecoversABlockToAFewHundredthsOfAMillimetre) {
   std::vector<View> views;
   std::vector<cv::Mat1f> truth;

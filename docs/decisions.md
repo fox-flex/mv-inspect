@@ -78,7 +78,7 @@ its corners fit a regular grid to 0.10 mm (standard deviation per axis).
 
 - **The size of its squares is an assumption.** MOADv2 does not document the print. One inch (25.4 mm) is the
   obvious size for a 24-inch turntable, and the steel bar confirms it: with this scale the bar measures
-  16.01 x 10.00 mm, and its CAD model says 16 x 10 mm.
+  16.01 x 10.02 mm, and its CAD model says 16 x 10 mm.
 - **The print is not perfect.** It is 0.1 % too long in one direction and as much too short in the other, the
   same in both scans. The grid fit allows for that and takes the mean. So the scale is good to about 0.1 %, which
   is 0.06 mm on the largest dimension here, the 62 mm gear.
@@ -167,9 +167,9 @@ it with six measurements of the steel bar.
 - **What is repeated.** Everything after taking the photos: cameras, scale, surface, alignment and fits. No photo is used
   twice, and in the second scan the bar stands on its other end.
 - **How it is compared.** The scatter is divided by the stated uncertainty, which metrologists call the Birge ratio. A
-  value of 1 is exactly as stated, more is too optimistic. The result is 0.8, 0.8 and 0.6. It is probably below 1 because
+  value of 1 is exactly as stated, more is too optimistic. The result is 0.8, 0.6 and 0.7. It is probably below 1 because
   the waviness of a real face counts as uncertainty, although it is the same every time.
-- **Between the scans** the results differ by 0.003 to 0.013 mm, more than between the groups of one scan. The stated
+- **Between the scans** the results differ by 0.004 to 0.012 mm, more than between the groups of one scan. The stated
   uncertainty covers this too, but two scans are few.
 - **What it cannot show.** Errors that are the same every time, above all the scale, because every scan uses the same
   checkerboard. Only surface and cameras are compared here, and the full uncertainty in D9 is larger. Repeatability is
@@ -235,3 +235,16 @@ not an effect of the lenses.
   0.05 mm every time.
 - **Better where possible.** The height of the gear's hub above its toothed part needs no turntable, so such steps between
   parallel faces are listed as well.
+
+## D14. Comparing with 3D scans
+
+- **Why other objects.** A CAD model says how a part should be, not how it is: the rod is 0.11 mm thinner than its model. To test
+  the stereo itself, the true surface has to be known.
+- **Why DTU.** It is the best-known benchmark for this task. Its cameras are given, so it tests the stereo alone. The turntable
+  calibration is tested elsewhere: on made-up rigs (D4), between cameras, and by repeated scans (D10).
+- **The benchmark's rules** are written again in Python from its Matlab code: which points count, how dense they are, and which
+  distances are left out. They are tested on made-up clouds. The published results of the other methods go through the same code.
+- **Settings.** The same as for our own scans, except for one: depths may differ by 1.5 pixels, which is 0.32 mm here and 0.2 mm
+  there. Nothing was changed after seeing the results.
+- **OpenMVS is better here,** by 0.05 to 0.08 mm. It finds more of the surface and makes fewer mistakes. On the steel bar it was the
+  other way round, because our smaller patches keep the edges (D7).

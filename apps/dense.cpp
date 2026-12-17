@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <fstream>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
@@ -67,32 +66,6 @@ View cut_out(const Rig& rig, int c, int s, const std::string& photos, double rad
   return view;
 }
 
-// The photos to compare each photo with: those that see the part from a direction 7 to 35 degrees apart, preferably
-// about 15. Closer ones say little about depth, farther ones look too different.
-std::vector<std::vector<int>> choose_others(const std::vector<View>& views, float height) {
-  const Vector3f middle(0, 0, height / 2);
-  std::vector<std::vector<int>> others(views.size());
-  for (size_t i = 0; i < views.size(); ++i) {
-    std::vector<std::pair<float, int>> ranked;
-    for (size_t j = 0; j < views.size(); ++j) {
-      const float cosine = (views[i].centre() - middle).normalized().dot((views[j].centre() - middle).normalized());
-      const float angle = std::acos(std::min(cosine, 1.f)) * 180 / float(M_PI);
-      if (angle > 7 && angle < 35) ranked.push_back({std::abs(angle - 15), int(j)});
-    }
-    std::sort(ranked.begin(), ranked.end());
-    for (size_t k = 0; k < std::min<size_t>(8, ranked.size()); ++k) others[i].push_back(ranked[k].second);
-  }
-  return others;
-}
-
-void write_ply(const std::string& path, const std::vector<SurfacePoint>& points) {
-  std::ofstream out(path, std::ios::binary);
-  out << "ply\nformat binary_little_endian 1.0\nelement vertex " << points.size();
-  for (const char* p : {"x", "y", "z", "nx", "ny", "nz"}) out << "\nproperty float " << p;
-  out << "\nend_header\n";
-  out.write(reinterpret_cast<const char*>(points.data()), std::streamsize(points.size() * sizeof(SurfacePoint)));
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -111,23 +84,9 @@ int main(int argc, char** argv) {
   cv::parallel_for_(cv::Range(0, int(views.size())), [&](const cv::Range& r) {
     for (int i = r.start; i < r.end; ++i) views[i] = cut_out(rig, i / 24, first + i % 24 * 3, argv[2], radius, height);
   });
-  const std::vector<std::vector<int>> others = choose_others(views, height);
   printf("%zu photos read, %.0f s\n", views.size(), seconds());
-
-  std::vector<DepthMap> maps;
-  double filled = 0;
-  const float reach = std::hypot(radius, height);
-  for (size_t i = 0; i < views.size(); ++i) {
-    std::vector<const View*> list;
-    for (int j : others[i]) list.push_back(&views[j]);
-    const float middle = views[i].t[2];  // distance to the turntable's centre along the viewing axis
-    maps.push_back(match_views(views[i], list, middle - reach, middle + reach));
-    filled += double(cv::countNonZero(maps.back().depth)) / double(maps.back().depth.total()) / double(views.size());
-  }
-  printf("depth found for %.0f %% of the pixels, %.0f s\n", 100 * filled, seconds());
-
-  std::vector<SurfacePoint> cloud = thin_out(confirm(views, maps, others, 3, 0.2f), 0.15f);
-  cloud = drop_seen_through(cloud, views, maps, 0.2f);
+  const auto others = choose_others(views, Vector3f(0, 0, height / 2));
+  std::vector<SurfacePoint> cloud = reconstruct(views, others, Vector3f::Zero(), std::hypot(radius, height));
   std::erase_if(cloud, [&](const SurfacePoint& p) { return p.x.head<2>().norm() > radius || p.x[2] > height; });
   write_ply(dir + "dense.ply", cloud);
   printf("%zu points in dense.ply, %.0f s\n", cloud.size(), seconds());

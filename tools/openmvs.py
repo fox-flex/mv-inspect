@@ -58,56 +58,67 @@ def quaternion(R):
     return np.r_[np.cos(a / 2), np.sin(a / 2) * r / a]
 
 
-def write_colmap(folder, scan, rig, photos, cut):
-    """The cut-outs as a COLMAP model, which OpenMVS can read. The solved turntable points tell it which photos overlap."""
-    points = np.loadtxt(DATA / f"out/{scan}/points3d.txt")
-    obs = np.loadtxt(DATA / f"out/{scan}/obs.txt")
-    seen = {(int(c) - 1, int(s), int(i)) for c, s, i in obs[:, :3]}
+def write_colmap(folder, cameras, points, seen):
+    """Cameras as a COLMAP model, which OpenMVS can read. cameras: (photo's file name, width, height, K, R, t), with pixels
+    counted from their corner. Some points tell OpenMVS which photos overlap. seen: for each camera, the points it sees."""
     tracks = {}
     with open(folder / "cameras.txt", "w") as cams, open(folder / "images.txt", "w") as imgs:
-        for n, (photo, (w, h, K)) in enumerate(zip(photos, cut), 1):
-            cam = Camera(rig, *photo)
-            x = (points @ cam.R.T + cam.t) @ K.T
+        for n, ((file, w, h, K, R, t), here) in enumerate(zip(cameras, seen), 1):
+            x = (points[here] @ R.T + t) @ K.T
             uv = x[:, :2] / x[:, 2:]
-            here = [i for i in np.nonzero(((uv > 1) & (uv < [w - 1, h - 1])).all(1))[0] if (*photo, i) in seen]
+            inside = ((uv > 1) & (uv < [w - 1, h - 1])).all(1)
+            here, uv = np.asarray(here)[inside], uv[inside]
             for k, i in enumerate(here):
                 tracks.setdefault(i, []).append((n, k))
             print(n, "PINHOLE", w, h, K[0, 0], K[1, 1], K[0, 2], K[1, 2], file=cams)
-            print(n, *quaternion(cam.R), *cam.t, n, name(photo), file=imgs)
-            print(*(f"{u:.3f} {v:.3f} {i + 1}" for i, (u, v) in zip(here, uv[here])), file=imgs)
+            print(n, *quaternion(R), *t, n, file, file=imgs)
+            print(*(f"{u:.3f} {v:.3f} {i + 1}" for i, (u, v) in zip(here, uv)), file=imgs)
     with open(folder / "points3D.txt", "w") as out:
         for i, track in tracks.items():
             if len(track) > 2:
                 print(i + 1, *points[i], 128, 128, 128, 0.5, *(f"{n} {k}" for n, k in track), file=out)
 
 
+def run(work, program, *args):
+    start = time.time()
+    log = subprocess.run([program, "-w", work, *args], capture_output=True, text=True)
+    (work / f"{program.name}.txt").write_text(log.stdout + log.stderr)
+    if log.returncode:
+        sys.exit(f"{program.name} failed, see {work / program.name}.txt")
+    print(f"{program.name}: {time.time() - start:.0f} s", flush=True)
+
+
+def empty_folder(work):
+    shutil.rmtree(work, ignore_errors=True)
+    (work / "images").mkdir(parents=True)
+    (work / "sparse").mkdir()
+
+
 if __name__ == "__main__":
     scan, radius, height, programs = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), Path(sys.argv[4]).resolve()
     rig = json.loads((DATA / f"out/{scan}/rig.json").read_text())
     work = DATA / f"out/{scan}/openmvs"
-    shutil.rmtree(work, ignore_errors=True)
-    (work / "images").mkdir(parents=True)
-    (work / "sparse").mkdir()
+    empty_folder(work)
     photos = [(c, s) for c in range(5) for s in range(0, 72, 3)]
     with ProcessPoolExecutor(10) as pool:
         cut = list(pool.map(partial(cut_out, scan, rig, height, work / "images"), photos))
-    write_colmap(work / "sparse", scan, rig, photos, cut)
+    cameras = []
+    for photo, (w, h, K) in zip(photos, cut):
+        cam = Camera(rig, *photo)
+        cameras.append((name(photo), w, h, K, cam.R, cam.t))
+    points, seen = np.loadtxt(DATA / f"out/{scan}/points3d.txt"), {photo: [] for photo in photos}  # the solved turntable points
+    for c, s, i in np.loadtxt(DATA / f"out/{scan}/obs.txt")[:, :3].astype(int):
+        if (c - 1, s) in seen:
+            seen[c - 1, s].append(i)
+    write_colmap(work / "sparse", cameras, points, seen.values())
 
-    def run(program, *args):
-        start = time.time()
-        log = subprocess.run([programs / program, "-w", work, *args], capture_output=True, text=True)
-        (work / f"{program}.txt").write_text(log.stdout + log.stderr)
-        if log.returncode:
-            sys.exit(f"{program} failed, see {work / program}.txt")
-        print(f"{program}: {time.time() - start:.0f} s", flush=True)
-
-    run("InterfaceCOLMAP", "-i", ".", "-o", "scene.mvs", "--image-folder", "images/")
+    run(work, programs / "InterfaceCOLMAP", "-i", ".", "-o", "scene.mvs", "--image-folder", "images/")
     # The solved points all lie on the turntable. By default, OpenMVS takes them for the whole scene and cuts away
     # everything more than a millimetre above it, which is the part. Resolution level 0: no further scaling down.
     whole = ["--estimate-roi", "0", "--crop-to-roi", "0"]
-    run("DensifyPointCloud", "scene.mvs", "--resolution-level", "0", *whole)
-    run("ReconstructMesh", "scene_dense.mvs", "-p", "scene_dense.ply", "--crop-to-roi", "0")
-    run("RefineMesh", "scene_dense.mvs", "-m", "scene_dense_mesh.ply", "--resolution-level", "0")
+    run(work, programs / "DensifyPointCloud", "scene.mvs", "--resolution-level", "0", *whole)
+    run(work, programs / "ReconstructMesh", "scene_dense.mvs", "-p", "scene_dense.ply", "--crop-to-roi", "0")
+    run(work, programs / "RefineMesh", "scene_dense.mvs", "-m", "scene_dense_mesh.ply", "--resolution-level", "0")
 
     # Only the part, as for our own results: no turntable, nothing outside the cylinder.
     cloud = o3d.io.read_point_cloud(str(work / "scene_dense.ply"))

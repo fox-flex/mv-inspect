@@ -2,6 +2,7 @@
 #pragma once
 #include <Eigen/Core>
 #include <opencv2/core.hpp>
+#include <string>
 #include <vector>
 
 namespace mvi {
@@ -13,6 +14,9 @@ struct View {
   Eigen::Vector3f t;
   Eigen::Vector3f centre() const { return -R.transpose() * t; }
 };
+
+// Splits a 3 x 4 projection matrix, which may have any scale, into K, R and t.
+View view_from_projection(const cv::Mat1f& image, const Eigen::Matrix<double, 3, 4>& P);
 
 struct DepthMap {
   cv::Mat1f depth;   // mm along the viewing axis, 0 where nothing was found
@@ -42,5 +46,16 @@ std::vector<SurfacePoint> thin_out(const std::vector<SurfacePoint>& points, floa
 // Needs confirmed depth maps.
 std::vector<SurfacePoint> drop_seen_through(const std::vector<SurfacePoint>& points, const std::vector<View>& views,
                                             const std::vector<DepthMap>& maps, float tolerance);
+
+// The photos to compare each photo with: up to eight that see the middle of the part from a direction 7 to 35 degrees
+// apart, preferably about 15. Closer ones say little about depth, farther ones look too different.
+std::vector<std::vector<int>> choose_others(const std::vector<View>& views, const Eigen::Vector3f& middle);
+
+// All of the above in one go: from photos to a clean cloud of a part that lies within reach (mm) of centre. tolerance: how
+// far depths of the same surface may differ (mm), about 1.5 pixels.
+std::vector<SurfacePoint> reconstruct(const std::vector<View>& views, const std::vector<std::vector<int>>& others,
+                                      const Eigen::Vector3f& centre, float reach, float tolerance = 0.2f);
+
+void write_ply(const std::string& path, const std::vector<SurfacePoint>& points);
 
 }  // namespace mvi

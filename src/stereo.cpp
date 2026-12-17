@@ -1,8 +1,9 @@
 #include "stereo.hpp"
 
-#include <Eigen/Geometry>
+#include <Eigen/Dense>
 #include <algorithm>
 #include <array>
+#include <fstream>
 #include <opencv2/core/utility.hpp>
 #include <random>
 #include <unordered_map>
@@ -251,6 +252,54 @@ std::vector<SurfacePoint> drop_seen_through(const std::vector<SurfacePoint>& poi
   for (size_t i = 0; i < points.size(); ++i)
     if (keep[i]) out.push_back(points[i]);
   return out;
+}
+
+View view_from_projection(const cv::Mat1f& image, const Eigen::Matrix<double, 3, 4>& P) {
+  // P = s K [R | t], with K upper triangular. The usual QR decomposition gives that after reversing rows and columns.
+  const Eigen::Matrix3d reverse = Eigen::Matrix3d::Identity().rowwise().reverse();
+  const Eigen::HouseholderQR<Eigen::Matrix3d> qr((reverse * P.leftCols<3>()).transpose());
+  const Eigen::Matrix3d upper = qr.matrixQR().triangularView<Eigen::Upper>();
+  Eigen::Matrix3d K = reverse * upper.transpose() * reverse, R = reverse * Eigen::Matrix3d(qr.householderQ()).transpose();
+  const Eigen::Matrix3d sign = K.diagonal().cwiseSign().asDiagonal();
+  K = K * sign, R = sign * R;
+  Eigen::Vector3d t = K.inverse() * P.col(3);
+  if (R.determinant() < 0) R = -R, t = -t;  // the scale was negative
+  return {image, (K / K(2, 2)).cast<float>(), R.cast<float>(), t.cast<float>()};
+}
+
+std::vector<std::vector<int>> choose_others(const std::vector<View>& views, const Vector3f& middle) {
+  std::vector<std::vector<int>> others(views.size());
+  for (size_t i = 0; i < views.size(); ++i) {
+    std::vector<std::pair<float, int>> ranked;
+    for (size_t j = 0; j < views.size(); ++j) {
+      const float cosine = (views[i].centre() - middle).normalized().dot((views[j].centre() - middle).normalized());
+      const float angle = std::acos(std::min(cosine, 1.f)) * 180 / float(M_PI);
+      if (angle > 7 && angle < 35) ranked.push_back({std::abs(angle - 15), int(j)});
+    }
+    std::sort(ranked.begin(), ranked.end());
+    for (size_t k = 0; k < std::min<size_t>(8, ranked.size()); ++k) others[i].push_back(ranked[k].second);
+  }
+  return others;
+}
+
+std::vector<SurfacePoint> reconstruct(const std::vector<View>& views, const std::vector<std::vector<int>>& others, const Vector3f& centre,
+                                      float reach, float tolerance) {
+  std::vector<DepthMap> maps;
+  for (size_t i = 0; i < views.size(); ++i) {
+    std::vector<const View*> list;
+    for (int j : others[i]) list.push_back(&views[j]);
+    const float middle = (views[i].R * centre + views[i].t)[2];  // its distance along the viewing axis
+    maps.push_back(match_views(views[i], list, middle - reach, middle + reach));
+  }
+  return drop_seen_through(thin_out(confirm(views, maps, others, 3, tolerance), 0.15f), views, maps, tolerance);
+}
+
+void write_ply(const std::string& path, const std::vector<SurfacePoint>& points) {
+  std::ofstream out(path, std::ios::binary);
+  out << "ply\nformat binary_little_endian 1.0\nelement vertex " << points.size();
+  for (const char* p : {"x", "y", "z", "nx", "ny", "nz"}) out << "\nproperty float " << p;
+  out << "\nend_header\n";
+  out.write(reinterpret_cast<const char*>(points.data()), std::streamsize(points.size() * sizeof(SurfacePoint)));
 }
 
 }  // namespace mvi
